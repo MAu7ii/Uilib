@@ -12,7 +12,7 @@ local ParentGui = (gethui and gethui()) or (pcall(function() return game:GetServ
 
 local KZLibrary = {
 	SourceUrl = "https://raw.githubusercontent.com/MAu7ii/Uilib/refs/heads/main/KZ%20ui%20lib",
-	Version = "4.2.0",
+	Version = "4.3.0",
 	Themes = {
 		Obsidian = {
 			Bg = Color3.fromRGB(10, 11, 18),
@@ -110,12 +110,12 @@ local function Stroke(parent, color, thickness, transparency)
 end
 
 local function Tween(inst, props, time, style)
-	local t = TweenService:Create(inst, TweenInfo.new(time or 0.18, style or Enum.EasingStyle.Quint, Enum.EasingDirection.Out), props)
+	local t = TweenService:Create(inst, TweenInfo.new(time or 0.16, style or Enum.EasingStyle.Quint, Enum.EasingDirection.Out), props)
 	t:Play()
 	return t
 end
 
--- لمس لحظي نظيف بدون تعارض مع MouseButton1Click / Activated
+-- لمس لحظي نظيف مع Activated لضمان الاستجابة على الجوال والماوس
 local function AttachPress(btn, downScale, callback)
 	downScale = downScale or 0.94
 	if btn:IsA("GuiButton") then
@@ -123,41 +123,27 @@ local function AttachPress(btn, downScale, callback)
 	end
 	local scale = btn:FindFirstChildOfClass("UIScale") or Create("UIScale", { Scale = 1, Parent = btn })
 	local origBg = btn.BackgroundTransparency
-	local holding = false
 
-	local function setIdle(hover)
-		holding = false
-		Tween(scale, { Scale = hover and 1.02 or 1 }, 0.14)
+	local function resetIdle()
+		Tween(scale, { Scale = 1 }, 0.12)
 		if btn:IsA("GuiObject") then
-			Tween(btn, { BackgroundTransparency = origBg }, 0.14)
+			Tween(btn, { BackgroundTransparency = origBg }, 0.12)
 		end
 	end
 
-	btn.MouseEnter:Connect(function()
-		if not holding then
-			Tween(scale, { Scale = 1.02 }, 0.14)
-		end
-	end)
-
-	btn.MouseLeave:Connect(function()
-		setIdle(false)
-	end)
-
 	btn.MouseButton1Down:Connect(function()
-		holding = true
 		origBg = btn.BackgroundTransparency
-		Tween(scale, { Scale = downScale }, 0.08)
+		Tween(scale, { Scale = downScale }, 0.07)
 		if btn:IsA("GuiObject") then
-			Tween(btn, { BackgroundTransparency = math.clamp(origBg - 0.12, 0, 0.95) }, 0.08)
+			Tween(btn, { BackgroundTransparency = math.clamp(origBg - 0.14, 0, 0.95) }, 0.07)
 		end
 	end)
 
-	btn.MouseButton1Up:Connect(function()
-		setIdle(true)
-	end)
+	btn.MouseButton1Up:Connect(resetIdle)
+	btn.MouseLeave:Connect(resetIdle)
 
-	btn.MouseButton1Click:Connect(function()
-		setIdle(false)
+	btn.Activated:Connect(function()
+		resetIdle()
 		if callback then
 			task.spawn(callback)
 		end
@@ -266,7 +252,7 @@ local function PlayIntro(parentGui, theme, cfg, onFinish)
 	Corner(logoHolder, 22)
 	Stroke(logoHolder, theme.Accent, 2, 0.1)
 
-	if introCfg.Image and introCfg.Image ~= "" then
+	if introCfg.Image and introCfg.Image ~= "" and introCfg.Image ~= "rbxassetid://0" then
 		Create("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = introCfg.Image, ZIndex = 103, Parent = logoHolder })
 	else
 		Create("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 34, TextColor3 = theme.Text, Text = cfg.LogoLetter or string.sub(cfg.Title or "K", 1, 1), ZIndex = 103, Parent = logoHolder })
@@ -556,8 +542,7 @@ function KZLibrary:CreateWindow(cfg)
 			if ico then ico.ImageColor3 = theme.Muted end
 		end
 		tabObj.Page.Visible = true
-		tabObj.Page.Position = UDim2.new(0, 20, 0, 10)
-		Tween(tabObj.Page, { Position = UDim2.new(0, 12, 0, 10) }, 0.16)
+		tabObj.Page.Position = UDim2.new(0, 12, 0, 10)
 		tabObj.Button.BackgroundColor3 = theme.Card
 		tabObj.Button.BackgroundTransparency = theme.Glass
 		tabObj.Label.TextColor3 = theme.Text
