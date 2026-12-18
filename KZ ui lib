@@ -12,7 +12,7 @@ local ParentGui = (gethui and gethui()) or (pcall(function() return game:GetServ
 
 local KZLibrary = {
 	SourceUrl = "https://raw.githubusercontent.com/MAu7ii/Uilib/refs/heads/main/KZ%20ui%20lib",
-	Version = "4.1.0",
+	Version = "4.2.0",
 	Themes = {
 		Obsidian = {
 			Bg = Color3.fromRGB(10, 11, 18),
@@ -110,23 +110,23 @@ local function Stroke(parent, color, thickness, transparency)
 end
 
 local function Tween(inst, props, time, style)
-	local t = TweenService:Create(inst, TweenInfo.new(time or 0.2, style or Enum.EasingStyle.Quint, Enum.EasingDirection.Out), props)
+	local t = TweenService:Create(inst, TweenInfo.new(time or 0.18, style or Enum.EasingStyle.Quint, Enum.EasingDirection.Out), props)
 	t:Play()
 	return t
 end
 
--- لمس لحظي: ينزل ويتوهج أول ما تلمس، ويرجع طبيعي فوراً أول ما تشيل إصبعك
+-- لمس لحظي نظيف بدون تعارض مع MouseButton1Click / Activated
 local function AttachPress(btn, downScale, callback)
 	downScale = downScale or 0.94
+	if btn:IsA("GuiButton") then
+		btn.Active = true
+	end
 	local scale = btn:FindFirstChildOfClass("UIScale") or Create("UIScale", { Scale = 1, Parent = btn })
-	local isPressed = false
-	local startPos = nil
 	local origBg = btn.BackgroundTransparency
+	local holding = false
 
-	local function release(hover)
-		if not isPressed then return end
-		isPressed = false
-		startPos = nil
+	local function setIdle(hover)
+		holding = false
 		Tween(scale, { Scale = hover and 1.02 or 1 }, 0.14)
 		if btn:IsA("GuiObject") then
 			Tween(btn, { BackgroundTransparency = origBg }, 0.14)
@@ -134,48 +134,32 @@ local function AttachPress(btn, downScale, callback)
 	end
 
 	btn.MouseEnter:Connect(function()
-		if not isPressed then
+		if not holding then
 			Tween(scale, { Scale = 1.02 }, 0.14)
 		end
 	end)
 
 	btn.MouseLeave:Connect(function()
-		release(false)
+		setIdle(false)
 	end)
 
-	btn.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			isPressed = true
-			startPos = input.Position
-			origBg = btn.BackgroundTransparency
-			Tween(scale, { Scale = downScale }, 0.08)
-			if btn:IsA("GuiObject") then
-				Tween(btn, { BackgroundTransparency = math.clamp(origBg - 0.12, 0, 0.95) }, 0.08)
-			end
+	btn.MouseButton1Down:Connect(function()
+		holding = true
+		origBg = btn.BackgroundTransparency
+		Tween(scale, { Scale = downScale }, 0.08)
+		if btn:IsA("GuiObject") then
+			Tween(btn, { BackgroundTransparency = math.clamp(origBg - 0.12, 0, 0.95) }, 0.08)
 		end
 	end)
 
-	btn.InputChanged:Connect(function(input)
-		if isPressed and startPos and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-			if (input.Position - startPos).Magnitude > 24 then
-				release(false)
-			end
-		end
+	btn.MouseButton1Up:Connect(function()
+		setIdle(true)
 	end)
 
-	btn.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			local shouldFire = isPressed
-			release(input.UserInputType == Enum.UserInputType.MouseButton1)
-			if shouldFire and callback then
-				task.spawn(callback)
-			end
-		end
-	end)
-
-	UserInputService.InputEnded:Connect(function(input)
-		if isPressed and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
-			release(false)
+	btn.MouseButton1Click:Connect(function()
+		setIdle(false)
+		if callback then
+			task.spawn(callback)
 		end
 	end)
 end
@@ -234,13 +218,14 @@ local function PlayIntro(parentGui, theme, cfg, onFinish)
 		return
 	end
 
-	local skipped = false
+	local finished = false
 	local overlay = Create("Frame", {
 		Name = "KZ_Intro",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = theme.Bg,
 		BackgroundTransparency = 0.05,
 		ZIndex = 100,
+		Active = true,
 		Parent = parentGui,
 	})
 
@@ -250,18 +235,11 @@ local function PlayIntro(parentGui, theme, cfg, onFinish)
 		Position = UDim2.fromScale(0.5, 0.5),
 		BackgroundColor3 = theme.Card,
 		BackgroundTransparency = 0.08,
+		ZIndex = 101,
 		Parent = overlay,
 	})
 	Corner(card, 22)
 	Stroke(card, theme.Accent, 1.8, 0.15)
-	Create("UIGradient", {
-		Rotation = 135,
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, theme.BgTint),
-			ColorSequenceKeypoint.new(1, theme.Card),
-		}),
-		Parent = card,
-	})
 
 	local skipBtn = Create("TextButton", {
 		Size = UDim2.fromOffset(74, 28),
@@ -272,6 +250,7 @@ local function PlayIntro(parentGui, theme, cfg, onFinish)
 		TextColor3 = theme.Text,
 		Text = "Skip ›",
 		AutoButtonColor = false,
+		ZIndex = 105,
 		Parent = card,
 	})
 	Corner(skipBtn, 8)
@@ -281,30 +260,29 @@ local function PlayIntro(parentGui, theme, cfg, onFinish)
 		Size = UDim2.fromOffset(74, 74),
 		Position = UDim2.new(0.5, -37, 0, 26),
 		BackgroundColor3 = theme.AccentSoft,
+		ZIndex = 102,
 		Parent = card,
 	})
 	Corner(logoHolder, 22)
 	Stroke(logoHolder, theme.Accent, 2, 0.1)
 
 	if introCfg.Image and introCfg.Image ~= "" then
-		Create("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = introCfg.Image, Parent = logoHolder })
+		Create("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = introCfg.Image, ZIndex = 103, Parent = logoHolder })
 	else
-		Create("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 34, TextColor3 = theme.Text, Text = cfg.LogoLetter or string.sub(cfg.Title or "K", 1, 1), Parent = logoHolder })
+		Create("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 34, TextColor3 = theme.Text, Text = cfg.LogoLetter or string.sub(cfg.Title or "K", 1, 1), ZIndex = 103, Parent = logoHolder })
 	end
 
-	Create("TextLabel", { Size = UDim2.new(1, -32, 0, 28), Position = UDim2.new(0, 16, 0, 110), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 20, TextColor3 = theme.Text, Text = cfg.Title or "KZ HUB", Parent = card })
-	Create("TextLabel", { Size = UDim2.new(1, -32, 0, 18), Position = UDim2.new(0, 16, 0, 138), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = theme.Muted, Text = introCfg.Subtitle or (cfg.SubTitle or "Preparing luxury interface..."), Parent = card })
+	Create("TextLabel", { Size = UDim2.new(1, -32, 0, 28), Position = UDim2.new(0, 16, 0, 110), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 20, TextColor3 = theme.Text, Text = cfg.Title or "KZ HUB", ZIndex = 102, Parent = card })
+	Create("TextLabel", { Size = UDim2.new(1, -32, 0, 18), Position = UDim2.new(0, 16, 0, 138), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = theme.Muted, Text = introCfg.Subtitle or (cfg.SubTitle or "Preparing luxury interface..."), ZIndex = 102, Parent = card })
 
-	local barBg = Create("Frame", { Size = UDim2.new(1, -48, 0, 6), Position = UDim2.new(0, 24, 1, -28), BackgroundColor3 = theme.Stroke, BorderSizePixel = 0, Parent = card })
+	local barBg = Create("Frame", { Size = UDim2.new(1, -48, 0, 6), Position = UDim2.new(0, 24, 1, -28), BackgroundColor3 = theme.Stroke, BorderSizePixel = 0, ZIndex = 102, Parent = card })
 	Corner(barBg, 3)
-	local barFill = Create("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = theme.Accent, BorderSizePixel = 0, Parent = barBg })
+	local barFill = Create("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = theme.Accent, BorderSizePixel = 0, ZIndex = 103, Parent = barBg })
 	Corner(barFill, 3)
 
 	local function finishIntro()
-		if skipped then return end
-		skipped = true
-		Tween(overlay, { BackgroundTransparency = 1 }, 0.25)
-		Tween(card, { BackgroundTransparency = 1 }, 0.25).Completed:Wait()
+		if finished then return end
+		finished = true
 		overlay:Destroy()
 		onFinish()
 	end
@@ -312,9 +290,9 @@ local function PlayIntro(parentGui, theme, cfg, onFinish)
 	AttachPress(skipBtn, 0.92, finishIntro)
 
 	task.spawn(function()
-		local dur = introCfg.Duration or 2.4
+		local dur = introCfg.Duration or 2.2
 		Tween(barFill, { Size = UDim2.fromScale(1, 1) }, dur, Enum.EasingStyle.Sine)
-		task.wait(dur + 0.15)
+		task.wait(dur + 0.1)
 		finishIntro()
 	end)
 end
@@ -355,29 +333,29 @@ local function ShowKeySystem(parentGui, theme, cfg, onVerified)
 		return
 	end
 
-	local frame = Create("Frame", { Name = "KZ_KeySystem", Size = UDim2.fromScale(1, 1), BackgroundColor3 = theme.Bg, BackgroundTransparency = 0.08, ZIndex = 90, Parent = parentGui })
-	local box = Create("Frame", { Size = UDim2.fromOffset(450, 315), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = theme.Card, BackgroundTransparency = 0.06, Parent = frame })
+	local frame = Create("Frame", { Name = "KZ_KeySystem", Size = UDim2.fromScale(1, 1), BackgroundColor3 = theme.Bg, BackgroundTransparency = 0.08, ZIndex = 90, Active = true, Parent = parentGui })
+	local box = Create("Frame", { Size = UDim2.fromOffset(450, 315), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = theme.Card, BackgroundTransparency = 0.06, ZIndex = 91, Parent = frame })
 	Corner(box, 20)
 	Stroke(box, theme.Accent, 1.6, 0.2)
 
-	Create("TextLabel", { Size = UDim2.new(1, -32, 0, 28), Position = UDim2.new(0, 16, 0, 18), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 19, TextColor3 = theme.Text, Text = (cfg.Title or "KZ HUB") .. " — Key System", Parent = box })
-	Create("TextLabel", { Size = UDim2.new(1, -32, 0, 20), Position = UDim2.new(0, 16, 0, 46), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = theme.Muted, Text = ks.Desc or "أدخل مفتاح السكربت أو انسخ رابط الحصول على المفتاح.", Parent = box })
+	Create("TextLabel", { Size = UDim2.new(1, -32, 0, 28), Position = UDim2.new(0, 16, 0, 18), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 19, TextColor3 = theme.Text, Text = (cfg.Title or "KZ HUB") .. " — Key System", ZIndex = 92, Parent = box })
+	Create("TextLabel", { Size = UDim2.new(1, -32, 0, 20), Position = UDim2.new(0, 16, 0, 46), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = theme.Muted, Text = ks.Desc or "أدخل مفتاح السكربت أو انسخ رابط الحصول على المفتاح.", ZIndex = 92, Parent = box })
 
-	local inputBox = Create("TextBox", { Size = UDim2.new(1, -40, 0, 40), Position = UDim2.new(0, 20, 0, 82), BackgroundColor3 = theme.Sidebar, Font = Enum.Font.GothamMedium, TextSize = 13, PlaceholderText = "Paste your key here...", PlaceholderColor3 = theme.Muted, TextColor3 = theme.Text, Text = saved or "", ClearTextOnFocus = false, Parent = box })
+	local inputBox = Create("TextBox", { Size = UDim2.new(1, -40, 0, 40), Position = UDim2.new(0, 20, 0, 82), BackgroundColor3 = theme.Sidebar, Font = Enum.Font.GothamMedium, TextSize = 13, PlaceholderText = "Paste your key here...", PlaceholderColor3 = theme.Muted, TextColor3 = theme.Text, Text = saved or "", ClearTextOnFocus = false, ZIndex = 92, Parent = box })
 	Corner(inputBox, 10)
 	Stroke(inputBox, theme.Stroke, 1.1, 0.25)
 
-	local statusLbl = Create("TextLabel", { Size = UDim2.new(1, -40, 0, 20), Position = UDim2.new(0, 20, 0, 126), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = "", Parent = box })
+	local statusLbl = Create("TextLabel", { Size = UDim2.new(1, -40, 0, 20), Position = UDim2.new(0, 20, 0, 126), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = "", ZIndex = 92, Parent = box })
 
-	local verifyBtn = Create("TextButton", { Size = UDim2.new(1, -40, 0, 40), Position = UDim2.new(0, 20, 0, 152), BackgroundColor3 = theme.Accent, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = Color3.new(1, 1, 1), Text = "Verify & Launch", AutoButtonColor = false, Parent = box })
+	local verifyBtn = Create("TextButton", { Size = UDim2.new(1, -40, 0, 40), Position = UDim2.new(0, 20, 0, 152), BackgroundColor3 = theme.Accent, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = Color3.new(1, 1, 1), Text = "Verify & Launch", AutoButtonColor = false, ZIndex = 93, Parent = box })
 	Corner(verifyBtn, 10)
 
-	local linksHolder = Create("Frame", { Size = UDim2.new(1, -40, 0, 92), Position = UDim2.new(0, 20, 0, 204), BackgroundTransparency = 1, Parent = box }, {
+	local linksHolder = Create("Frame", { Size = UDim2.new(1, -40, 0, 92), Position = UDim2.new(0, 20, 0, 204), BackgroundTransparency = 1, ZIndex = 92, Parent = box }, {
 		Create("UIGridLayout", { CellSize = UDim2.new(0.5, -5, 0, 38), CellPadding = UDim2.fromOffset(10, 10) }),
 	})
 
 	if cfg.Discord and cfg.Discord ~= "" then
-		local discBtn = Create("TextButton", { BackgroundColor3 = theme.Sidebar, Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = theme.Text, Text = "Copy Discord", AutoButtonColor = false, Parent = linksHolder })
+		local discBtn = Create("TextButton", { BackgroundColor3 = theme.Sidebar, Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = theme.Text, Text = "Copy Discord", AutoButtonColor = false, ZIndex = 93, Parent = linksHolder })
 		Corner(discBtn, 9)
 		Stroke(discBtn, theme.Stroke, 1, 0.3)
 		AttachPress(discBtn, 0.94, function()
@@ -388,7 +366,7 @@ local function ShowKeySystem(parentGui, theme, cfg, onVerified)
 	for i, linkItem in ipairs(ks.GetKeyLinks or {}) do
 		local label = type(linkItem) == "table" and (linkItem.Name or ("Get Key #" .. i)) or ("Get Key #" .. i)
 		local url = type(linkItem) == "table" and linkItem.Url or tostring(linkItem)
-		local lBtn = Create("TextButton", { BackgroundColor3 = theme.Sidebar, Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = theme.Accent, Text = label, AutoButtonColor = false, Parent = linksHolder })
+		local lBtn = Create("TextButton", { BackgroundColor3 = theme.Sidebar, Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = theme.Accent, Text = label, AutoButtonColor = false, ZIndex = 93, Parent = linksHolder })
 		Corner(lBtn, 9)
 		Stroke(lBtn, theme.Accent, 1, 0.45)
 		AttachPress(lBtn, 0.94, function()
@@ -402,7 +380,7 @@ local function ShowKeySystem(parentGui, theme, cfg, onVerified)
 			saveKey(entered)
 			statusLbl.TextColor3 = theme.Live
 			statusLbl.Text = "تم التحقق بنجاح!"
-			task.wait(0.25)
+			task.wait(0.2)
 			frame:Destroy()
 			onVerified()
 		else
@@ -447,7 +425,7 @@ function KZLibrary:CreateWindow(cfg)
 
 	local ScreenGui = Create("ScreenGui", { Name = guiName, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = ParentGui })
 
-	local NotifyHolder = Create("Frame", { Name = "Notifications", Size = UDim2.new(0, 295, 1, -24), Position = UDim2.new(1, -18, 1, -12), AnchorPoint = Vector2.new(1, 1), BackgroundTransparency = 1, Parent = ScreenGui }, {
+	local NotifyHolder = Create("Frame", { Name = "Notifications", Size = UDim2.new(0, 295, 1, -24), Position = UDim2.new(1, -18, 1, -12), AnchorPoint = Vector2.new(1, 1), BackgroundTransparency = 1, ZIndex = 60, Parent = ScreenGui }, {
 		Create("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 
@@ -467,28 +445,18 @@ function KZLibrary:CreateWindow(cfg)
 			local dur = nCfg.Duration or 3.5
 			Tween(bar, { Size = UDim2.new(0, 0, 0, 2.5) }, dur, Enum.EasingStyle.Linear)
 			task.wait(dur)
-			Tween(card, { BackgroundTransparency = 1 }, 0.25).Completed:Wait()
-			card:Destroy()
+			if card.Parent then card:Destroy() end
 		end)
 	end
 
-	local Bubble = Create("ImageButton", { Name = "FloatingLogo", Size = UDim2.fromOffset(54, 54), Position = UDim2.new(0, 18, 0.5, -27), BackgroundColor3 = theme.Card, BackgroundTransparency = 0.08, Visible = false, AutoButtonColor = false, Parent = ScreenGui })
+	local Bubble = Create("ImageButton", { Name = "FloatingLogo", Size = UDim2.fromOffset(54, 54), Position = UDim2.new(0, 18, 0.5, -27), BackgroundColor3 = theme.Card, BackgroundTransparency = 0.08, Visible = false, AutoButtonColor = false, ZIndex = 40, Parent = ScreenGui })
 	Corner(Bubble, 27)
 	local bubbleStroke = Stroke(Bubble, theme.Accent, 2, 0.1)
-	local bubbleLetter = Create("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 24, TextColor3 = theme.Text, Text = logoLetter, Parent = Bubble })
+	local bubbleLetter = Create("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 24, TextColor3 = theme.Text, Text = logoLetter, ZIndex = 41, Parent = Bubble })
 
-	local Main = Create("Frame", { Name = "MainWindow", Size = UDim2.fromOffset(800, 485), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = theme.Bg, BackgroundTransparency = theme.Glass, Visible = false, ClipsDescendants = true, Parent = ScreenGui })
+	local Main = Create("Frame", { Name = "MainWindow", Size = UDim2.fromOffset(800, 485), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = theme.Bg, BackgroundTransparency = theme.Glass, Visible = false, ClipsDescendants = false, ZIndex = 10, Parent = ScreenGui })
 	local mainCorner = Corner(Main, theme.Corner)
 	local mainStroke = Stroke(Main, theme.Accent, 1.5, 0.35)
-	Create("UIGradient", {
-		Rotation = 135,
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, theme.BgTint),
-			ColorSequenceKeypoint.new(0.55, theme.Bg),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(8, 9, 15)),
-		}),
-		Parent = Main,
-	})
 
 	local scale = Create("UIScale", { Scale = GetSmartScale(), Parent = Main })
 	if workspace.CurrentCamera then
@@ -497,19 +465,19 @@ function KZLibrary:CreateWindow(cfg)
 		end))
 	end
 
-	local TopBar = Create("Frame", { Size = UDim2.new(1, 0, 0, 46), BackgroundColor3 = theme.Sidebar, BackgroundTransparency = theme.Glass + 0.05, BorderSizePixel = 0, Parent = Main })
+	local TopBar = Create("Frame", { Size = UDim2.new(1, 0, 0, 46), BackgroundColor3 = theme.Sidebar, BackgroundTransparency = theme.Glass + 0.05, BorderSizePixel = 0, ZIndex = 20, Parent = Main })
 	local topCorner = Corner(TopBar, theme.Corner)
-	local topAccentLine = Create("Frame", { Size = UDim2.new(1, 0, 0, 2), Position = UDim2.new(0, 0, 1, -2), BackgroundColor3 = theme.Accent, BackgroundTransparency = 0.55, BorderSizePixel = 0, Parent = TopBar })
+	local topAccentLine = Create("Frame", { Size = UDim2.new(1, 0, 0, 2), Position = UDim2.new(0, 0, 1, -2), BackgroundColor3 = theme.Accent, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 21, Parent = TopBar })
 	MakeDraggable(TopBar, Main)
 	MakeDraggable(Bubble)
 
 	local function makeTrafficDot(color, xPos, iconName, onClick)
-		local dot = Create("TextButton", { Size = UDim2.fromOffset(20, 20), Position = UDim2.new(0, xPos, 0.5, -10), BackgroundColor3 = color, Text = "", AutoButtonColor = false, Parent = TopBar })
-		Corner(dot, 10)
+		local dot = Create("TextButton", { Size = UDim2.fromOffset(22, 22), Position = UDim2.new(0, xPos, 0.5, -11), BackgroundColor3 = color, Text = "", AutoButtonColor = false, ZIndex = 25, Parent = TopBar })
+		Corner(dot, 11)
 		Stroke(dot, Color3.new(1, 1, 1), 1, 0.72)
 		local asset = KZLibrary:GetIcon(iconName)
 		if asset then
-			Create("ImageLabel", { Size = UDim2.fromOffset(11, 11), Position = UDim2.new(0.5, -5.5, 0.5, -5.5), BackgroundTransparency = 1, Image = asset, ImageColor3 = Color3.fromRGB(16, 16, 20), Parent = dot })
+			Create("ImageLabel", { Size = UDim2.fromOffset(12, 12), Position = UDim2.new(0.5, -6, 0.5, -6), BackgroundTransparency = 1, Image = asset, ImageColor3 = Color3.fromRGB(16, 16, 20), ZIndex = 26, Parent = dot })
 		end
 		AttachPress(dot, 0.82, onClick)
 		return dot
@@ -518,12 +486,10 @@ function KZLibrary:CreateWindow(cfg)
 	local zoomed = false
 	makeTrafficDot(Color3.fromRGB(255, 95, 86), 14, "x", function()
 		for _, c in ipairs(Connections) do pcall(function() c:Disconnect() end) end
-		Tween(scale, { Scale = 0.85 }, 0.16)
-		Tween(Main, { BackgroundTransparency = 1 }, 0.16).Completed:Wait()
 		ScreenGui:Destroy()
 	end)
-	makeTrafficDot(Color3.fromRGB(255, 189, 46), 42, "minimize", function() Main.Visible = false end)
-	makeTrafficDot(Color3.fromRGB(39, 201, 63), 70, "maximize2", function()
+	makeTrafficDot(Color3.fromRGB(255, 189, 46), 44, "minimize", function() Main.Visible = false end)
+	makeTrafficDot(Color3.fromRGB(39, 201, 63), 74, "maximize2", function()
 		zoomed = not zoomed
 		local targetScale = math.clamp(GetSmartScale() + (zoomed and 0.08 or 0), 0.52, 1.12)
 		Tween(Main, { Position = UDim2.fromScale(0.5, 0.5) }, 0.28)
@@ -541,33 +507,33 @@ function KZLibrary:CreateWindow(cfg)
 		Tween(bubbleLetter, { Rotation = 0 }, 0.35)
 	end)
 
-	local topTitleLbl = Create("TextLabel", { Size = UDim2.new(0, 280, 0, 20), Position = UDim2.new(1, -296, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = theme.Text, Text = titleText, Parent = TopBar })
-	local topSubLbl = Create("TextLabel", { Size = UDim2.new(0, 280, 0, 14), Position = UDim2.new(1, -296, 0, 25), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = theme.Muted, Text = subTitleText, Parent = TopBar })
+	local topTitleLbl = Create("TextLabel", { Size = UDim2.new(0, 280, 0, 20), Position = UDim2.new(1, -296, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = theme.Text, Text = titleText, ZIndex = 22, Parent = TopBar })
+	local topSubLbl = Create("TextLabel", { Size = UDim2.new(0, 280, 0, 14), Position = UDim2.new(1, -296, 0, 25), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = theme.Muted, Text = subTitleText, ZIndex = 22, Parent = TopBar })
 
-	local Sidebar = Create("Frame", { Size = UDim2.new(0, 214, 1, -46), Position = UDim2.new(0, 0, 0, 46), BackgroundColor3 = theme.Sidebar, BackgroundTransparency = theme.Glass + 0.04, BorderSizePixel = 0, Parent = Main })
+	local Sidebar = Create("Frame", { Size = UDim2.new(0, 214, 1, -46), Position = UDim2.new(0, 0, 0, 46), BackgroundColor3 = theme.Sidebar, BackgroundTransparency = theme.Glass + 0.04, BorderSizePixel = 0, ZIndex = 14, Parent = Main })
 	local sidebarCorner = Corner(Sidebar, math.max(theme.Corner - 2, 0))
 
-	local BrandBtn = Create("TextButton", { Size = UDim2.new(1, -24, 0, 74), Position = UDim2.new(0, 12, 0, 12), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, Text = "", AutoButtonColor = false, Parent = Sidebar })
+	local BrandBtn = Create("TextButton", { Size = UDim2.new(1, -24, 0, 74), Position = UDim2.new(0, 12, 0, 12), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, Text = "", AutoButtonColor = false, ZIndex = 16, Parent = Sidebar })
 	local brandCorner = Corner(BrandBtn, math.clamp(theme.Corner - 4, 0, 22))
 	local brandStroke = Stroke(BrandBtn, theme.Accent, 1.2, 0.35)
 
-	local LogoBox = Create("Frame", { Size = UDim2.fromOffset(48, 48), Position = UDim2.new(0, 12, 0.5, -24), BackgroundColor3 = theme.AccentSoft, Parent = BrandBtn })
+	local LogoBox = Create("Frame", { Size = UDim2.fromOffset(48, 48), Position = UDim2.new(0, 12, 0.5, -24), BackgroundColor3 = theme.AccentSoft, ZIndex = 17, Parent = BrandBtn })
 	local logoCorner = Corner(LogoBox, math.clamp(theme.Corner - 3, 0, 22))
 	local logoStroke = Stroke(LogoBox, theme.Accent, 1.6, 0.1)
-	local brandLetterLbl = Create("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 24, TextColor3 = theme.Text, Text = logoLetter, Parent = LogoBox })
-	local brandNameLbl = Create("TextLabel", { Size = UDim2.new(1, -72, 0, 22), Position = UDim2.new(0, 68, 0, 16), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = brandName, Parent = BrandBtn })
-	local brandStatusLbl = Create("TextLabel", { Size = UDim2.new(1, -72, 0, 18), Position = UDim2.new(0, 68, 0, 38), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Live, Text = statusText, Parent = BrandBtn })
+	local brandLetterLbl = Create("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 24, TextColor3 = theme.Text, Text = logoLetter, ZIndex = 18, Parent = LogoBox })
+	local brandNameLbl = Create("TextLabel", { Size = UDim2.new(1, -72, 0, 22), Position = UDim2.new(0, 68, 0, 16), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = brandName, ZIndex = 18, Parent = BrandBtn })
+	local brandStatusLbl = Create("TextLabel", { Size = UDim2.new(1, -72, 0, 18), Position = UDim2.new(0, 68, 0, 38), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Live, Text = statusText, ZIndex = 18, Parent = BrandBtn })
 	AttachPress(BrandBtn, 0.96, function() WindowApi:Notify({ Title = notifyDefaultTitle, Text = brandName .. " جاهز.", Type = "success", Duration = 2 }) end)
 
-	local SearchBox = Create("TextBox", { Size = UDim2.new(1, -24, 0, 32), Position = UDim2.new(0, 12, 0, 96), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, Font = Enum.Font.Gotham, TextSize = 12, PlaceholderText = "Search tabs...", PlaceholderColor3 = theme.Muted, TextColor3 = theme.Text, Text = "", ClearTextOnFocus = false, Parent = Sidebar })
+	local SearchBox = Create("TextBox", { Size = UDim2.new(1, -24, 0, 32), Position = UDim2.new(0, 12, 0, 96), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, Font = Enum.Font.Gotham, TextSize = 12, PlaceholderText = "Search tabs...", PlaceholderColor3 = theme.Muted, TextColor3 = theme.Text, Text = "", ClearTextOnFocus = false, ZIndex = 16, Parent = Sidebar })
 	local searchCorner = Corner(SearchBox, math.clamp(theme.Corner - 8, 0, 16))
 	Stroke(SearchBox, theme.Stroke, 1, 0.35)
 
-	local TabList = Create("ScrollingFrame", { Size = UDim2.new(1, -16, 1, -142), Position = UDim2.new(0, 8, 0, 136), BackgroundTransparency = 1, ScrollBarThickness = 2, ScrollBarImageColor3 = theme.Accent, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = Sidebar }, {
+	local TabList = Create("ScrollingFrame", { Size = UDim2.new(1, -16, 1, -142), Position = UDim2.new(0, 8, 0, 136), BackgroundTransparency = 1, ScrollBarThickness = 2, ScrollBarImageColor3 = theme.Accent, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 16, Parent = Sidebar }, {
 		Create("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 
-	local ContentArea = Create("Frame", { Size = UDim2.new(1, -214, 1, -46), Position = UDim2.new(0, 214, 0, 46), BackgroundTransparency = 1, ClipsDescendants = true, Parent = Main })
+	local ContentArea = Create("Frame", { Size = UDim2.new(1, -214, 1, -46), Position = UDim2.new(0, 214, 0, 46), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 13, Parent = Main })
 
 	local Tabs, ActiveTab = {}, nil
 	local DynamicRefs = {
@@ -590,8 +556,8 @@ function KZLibrary:CreateWindow(cfg)
 			if ico then ico.ImageColor3 = theme.Muted end
 		end
 		tabObj.Page.Visible = true
-		tabObj.Page.Position = UDim2.new(0, 22, 0, 10)
-		Tween(tabObj.Page, { Position = UDim2.new(0, 12, 0, 10) }, 0.18)
+		tabObj.Page.Position = UDim2.new(0, 20, 0, 10)
+		Tween(tabObj.Page, { Position = UDim2.new(0, 12, 0, 10) }, 0.16)
 		tabObj.Button.BackgroundColor3 = theme.Card
 		tabObj.Button.BackgroundTransparency = theme.Glass
 		tabObj.Label.TextColor3 = theme.Text
@@ -665,23 +631,23 @@ function KZLibrary:CreateWindow(cfg)
 	end
 
 	function WindowApi:AddGroupLabel(text)
-		Create("TextLabel", { Size = UDim2.new(1, -12, 0, 22), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = string.upper(text), Parent = TabList })
+		Create("TextLabel", { Size = UDim2.new(1, -12, 0, 22), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = string.upper(text), ZIndex = 17, Parent = TabList })
 	end
 
 	function WindowApi:AddTab(name, icon)
-		local btn = Create("TextButton", { Size = UDim2.new(1, -8, 0, 36), BackgroundColor3 = theme.Card, BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Parent = TabList })
+		local btn = Create("TextButton", { Size = UDim2.new(1, -8, 0, 36), BackgroundColor3 = theme.Card, BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 18, Parent = TabList })
 		table.insert(DynamicRefs.Corners, Corner(btn, math.clamp(theme.Corner - 7, 0, 16)))
 
 		local iconAsset = KZLibrary:GetIcon(icon)
 		if iconAsset then
-			Create("ImageLabel", { Name = "TabIcon", Size = UDim2.fromOffset(16, 16), Position = UDim2.new(0, 10, 0.5, -8), BackgroundTransparency = 1, Image = iconAsset, ImageColor3 = theme.Muted, Parent = btn })
+			Create("ImageLabel", { Name = "TabIcon", Size = UDim2.fromOffset(16, 16), Position = UDim2.new(0, 10, 0.5, -8), BackgroundTransparency = 1, Image = iconAsset, ImageColor3 = theme.Muted, ZIndex = 19, Parent = btn })
 		end
 
-		local lbl = Create("TextLabel", { Size = UDim2.new(1, iconAsset and -92 or -82, 1, 0), Position = UDim2.new(0, iconAsset and 32 or 12, 0, 0), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = name, Parent = btn })
-		local live = Create("TextLabel", { Size = UDim2.fromOffset(44, 18), Position = UDim2.new(1, -50, 0.5, -9), BackgroundColor3 = Color3.fromRGB(20, 62, 36), Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = theme.Live, Text = "● LIVE", Visible = false, Parent = btn })
+		local lbl = Create("TextLabel", { Size = UDim2.new(1, iconAsset and -92 or -82, 1, 0), Position = UDim2.new(0, iconAsset and 32 or 12, 0, 0), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = name, ZIndex = 19, Parent = btn })
+		local live = Create("TextLabel", { Size = UDim2.fromOffset(44, 18), Position = UDim2.new(1, -50, 0.5, -9), BackgroundColor3 = Color3.fromRGB(20, 62, 36), Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = theme.Live, Text = "● LIVE", Visible = false, ZIndex = 19, Parent = btn })
 		Corner(live, 6)
 
-		local page = Create("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -20), Position = UDim2.new(0, 12, 0, 10), BackgroundTransparency = 1, ScrollBarThickness = 3, ScrollBarImageColor3 = theme.Accent, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Visible = false, Parent = ContentArea }, {
+		local page = Create("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -20), Position = UDim2.new(0, 12, 0, 10), BackgroundTransparency = 1, ScrollBarThickness = 3, ScrollBarImageColor3 = theme.Accent, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Visible = false, ZIndex = 15, Parent = ContentArea }, {
 			Create("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 			Create("UIPadding", { PaddingBottom = UDim.new(0, 18) }),
 		})
@@ -694,17 +660,17 @@ function KZLibrary:CreateWindow(cfg)
 		local TabApi = {}
 
 		function TabApi:AddSection(title)
-			Create("TextLabel", { Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = string.upper(title), Parent = page })
+			Create("TextLabel", { Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = string.upper(title), ZIndex = 16, Parent = page })
 		end
 
 		function TabApi:AddButton(oCfg)
-			local row = Create("Frame", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, Parent = page })
+			local row = Create("Frame", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ZIndex = 16, Parent = page })
 			table.insert(DynamicRefs.GlassFrames, row)
 			table.insert(DynamicRefs.Corners, Corner(row, math.clamp(theme.Corner - 6, 0, 18)))
 			Stroke(row, theme.Stroke, 1, 0.35)
-			Create("TextLabel", { Size = UDim2.new(1, -130, 0, 20), Position = UDim2.new(0, 14, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = oCfg.Name or "Button", Parent = row })
-			Create("TextLabel", { Size = UDim2.new(1, -130, 0, 16), Position = UDim2.new(0, 14, 0, 26), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = oCfg.Desc or "", Parent = row })
-			local action = Create("TextButton", { Size = UDim2.fromOffset(102, 30), Position = UDim2.new(1, -114, 0.5, -15), BackgroundColor3 = theme.Accent, Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Color3.new(1, 1, 1), Text = oCfg.ActionText or "Run", AutoButtonColor = false, Parent = row })
+			Create("TextLabel", { Size = UDim2.new(1, -130, 0, 20), Position = UDim2.new(0, 14, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = oCfg.Name or "Button", ZIndex = 17, Parent = row })
+			Create("TextLabel", { Size = UDim2.new(1, -130, 0, 16), Position = UDim2.new(0, 14, 0, 26), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = oCfg.Desc or "", ZIndex = 17, Parent = row })
+			local action = Create("TextButton", { Size = UDim2.fromOffset(102, 30), Position = UDim2.new(1, -114, 0.5, -15), BackgroundColor3 = theme.Accent, Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Color3.new(1, 1, 1), Text = oCfg.ActionText or "Run", AutoButtonColor = false, ZIndex = 18, Parent = row })
 			table.insert(DynamicRefs.AccentFills, action)
 			Corner(action, 8)
 			AttachPress(action, 0.92, oCfg.Callback)
@@ -712,15 +678,15 @@ function KZLibrary:CreateWindow(cfg)
 
 		function TabApi:AddToggle(oCfg)
 			local state = oCfg.Default or false
-			local row = Create("Frame", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, Parent = page })
+			local row = Create("Frame", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ZIndex = 16, Parent = page })
 			table.insert(DynamicRefs.GlassFrames, row)
 			table.insert(DynamicRefs.Corners, Corner(row, math.clamp(theme.Corner - 6, 0, 18)))
 			Stroke(row, theme.Stroke, 1, 0.35)
-			Create("TextLabel", { Size = UDim2.new(1, -90, 0, 20), Position = UDim2.new(0, 14, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = oCfg.Name or "Toggle", Parent = row })
-			Create("TextLabel", { Size = UDim2.new(1, -90, 0, 16), Position = UDim2.new(0, 14, 0, 26), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = oCfg.Desc or "", Parent = row })
-			local pill = Create("TextButton", { Size = UDim2.fromOffset(48, 26), Position = UDim2.new(1, -62, 0.5, -13), BackgroundColor3 = state and theme.Accent or theme.Stroke, Text = "", AutoButtonColor = false, Parent = row })
+			Create("TextLabel", { Size = UDim2.new(1, -90, 0, 20), Position = UDim2.new(0, 14, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = oCfg.Name or "Toggle", ZIndex = 17, Parent = row })
+			Create("TextLabel", { Size = UDim2.new(1, -90, 0, 16), Position = UDim2.new(0, 14, 0, 26), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = oCfg.Desc or "", ZIndex = 17, Parent = row })
+			local pill = Create("TextButton", { Size = UDim2.fromOffset(48, 26), Position = UDim2.new(1, -62, 0.5, -13), BackgroundColor3 = state and theme.Accent or theme.Stroke, Text = "", AutoButtonColor = false, ZIndex = 18, Parent = row })
 			Corner(pill, 13)
-			local knob = Create("Frame", { Size = UDim2.fromOffset(20, 20), Position = state and UDim2.new(1, -23, 0.5, -10) or UDim2.new(0, 3, 0.5, -10), BackgroundColor3 = Color3.new(1, 1, 1), Parent = pill })
+			local knob = Create("Frame", { Size = UDim2.fromOffset(20, 20), Position = state and UDim2.new(1, -23, 0.5, -10) or UDim2.new(0, 3, 0.5, -10), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 19, Parent = pill })
 			Corner(knob, 10)
 
 			local function setState(val, fire)
@@ -737,19 +703,19 @@ function KZLibrary:CreateWindow(cfg)
 			local options = oCfg.Options or {}
 			local selected = oCfg.Default or options[1] or "Select"
 			local open = false
-			local holder = Create("Frame", { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ClipsDescendants = true, Parent = page })
+			local holder = Create("Frame", { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ClipsDescendants = true, ZIndex = 16, Parent = page })
 			table.insert(DynamicRefs.GlassFrames, holder)
 			table.insert(DynamicRefs.Corners, Corner(holder, math.clamp(theme.Corner - 6, 0, 18)))
 			Stroke(holder, theme.Stroke, 1, 0.35)
-			local headerBtn = Create("TextButton", { Size = UDim2.new(1, 0, 0, 52), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Parent = holder })
-			Create("TextLabel", { Size = UDim2.new(0.5, -16, 0, 20), Position = UDim2.new(0, 14, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = oCfg.Name or "Dropdown", Parent = headerBtn })
-			Create("TextLabel", { Size = UDim2.new(0.5, -16, 0, 16), Position = UDim2.new(0, 14, 0, 26), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = oCfg.Desc or "", Parent = headerBtn })
-			local valueLbl = Create("TextLabel", { Size = UDim2.fromOffset(145, 28), Position = UDim2.new(1, -182, 0.5, -14), BackgroundColor3 = theme.Sidebar, Font = Enum.Font.GothamMedium, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = theme.Accent, Text = tostring(selected), Parent = headerBtn })
+			local headerBtn = Create("TextButton", { Size = UDim2.new(1, 0, 0, 52), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 17, Parent = holder })
+			Create("TextLabel", { Size = UDim2.new(0.5, -16, 0, 20), Position = UDim2.new(0, 14, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = oCfg.Name or "Dropdown", ZIndex = 18, Parent = headerBtn })
+			Create("TextLabel", { Size = UDim2.new(0.5, -16, 0, 16), Position = UDim2.new(0, 14, 0, 26), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = oCfg.Desc or "", ZIndex = 18, Parent = headerBtn })
+			local valueLbl = Create("TextLabel", { Size = UDim2.fromOffset(145, 28), Position = UDim2.new(1, -182, 0.5, -14), BackgroundColor3 = theme.Sidebar, Font = Enum.Font.GothamMedium, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = theme.Accent, Text = tostring(selected), ZIndex = 18, Parent = headerBtn })
 			table.insert(DynamicRefs.AccentTexts, valueLbl)
 			Corner(valueLbl, 7)
 			Stroke(valueLbl, theme.Stroke, 1, 0.3)
-			local arrow = Create("ImageLabel", { Size = UDim2.fromOffset(16, 16), Position = UDim2.new(1, -28, 0.5, -8), BackgroundTransparency = 1, Image = KZLibrary:GetIcon("chevrondown"), ImageColor3 = theme.Muted, Parent = headerBtn })
-			local listFrame = Create("Frame", { Size = UDim2.new(1, -24, 0, 0), Position = UDim2.new(0, 12, 0, 56), BackgroundTransparency = 1, Parent = holder }, {
+			local arrow = Create("ImageLabel", { Size = UDim2.fromOffset(16, 16), Position = UDim2.new(1, -28, 0.5, -8), BackgroundTransparency = 1, Image = KZLibrary:GetIcon("chevrondown"), ImageColor3 = theme.Muted, ZIndex = 18, Parent = headerBtn })
+			local listFrame = Create("Frame", { Size = UDim2.new(1, -24, 0, 0), Position = UDim2.new(0, 12, 0, 56), BackgroundTransparency = 1, ZIndex = 18, Parent = holder }, {
 				Create("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
 			})
 
@@ -757,7 +723,7 @@ function KZLibrary:CreateWindow(cfg)
 				options = newOptions or {}
 				for _, ch in ipairs(listFrame:GetChildren()) do if ch:IsA("TextButton") then ch:Destroy() end end
 				for _, opt in ipairs(options) do
-					local optBtn = Create("TextButton", { Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = theme.Sidebar, Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = (opt == selected) and theme.Accent or theme.Text, Text = tostring(opt), AutoButtonColor = false, Parent = listFrame })
+					local optBtn = Create("TextButton", { Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = theme.Sidebar, Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = (opt == selected) and theme.Accent or theme.Text, Text = tostring(opt), AutoButtonColor = false, ZIndex = 19, Parent = listFrame })
 					Corner(optBtn, 7)
 					Stroke(optBtn, theme.Stroke, 1, 0.45)
 					AttachPress(optBtn, 0.96, function()
@@ -779,13 +745,13 @@ function KZLibrary:CreateWindow(cfg)
 		function TabApi:AddKeybind(oCfg)
 			local key = oCfg.Default or Enum.KeyCode.RightShift
 			local listening = false
-			local row = Create("Frame", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, Parent = page })
+			local row = Create("Frame", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ZIndex = 16, Parent = page })
 			table.insert(DynamicRefs.GlassFrames, row)
 			table.insert(DynamicRefs.Corners, Corner(row, math.clamp(theme.Corner - 6, 0, 18)))
 			Stroke(row, theme.Stroke, 1, 0.35)
-			Create("TextLabel", { Size = UDim2.new(1, -145, 0, 20), Position = UDim2.new(0, 14, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = oCfg.Name or "Keybind", Parent = row })
-			Create("TextLabel", { Size = UDim2.new(1, -145, 0, 16), Position = UDim2.new(0, 14, 0, 26), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = oCfg.Desc or "اضغط لتغيير المفتاح", Parent = row })
-			local keyBtn = Create("TextButton", { Size = UDim2.fromOffset(112, 30), Position = UDim2.new(1, -124, 0.5, -15), BackgroundColor3 = theme.Sidebar, Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = theme.Accent, Text = KeyCodeToName(key), AutoButtonColor = false, Parent = row })
+			Create("TextLabel", { Size = UDim2.new(1, -145, 0, 20), Position = UDim2.new(0, 14, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = oCfg.Name or "Keybind", ZIndex = 17, Parent = row })
+			Create("TextLabel", { Size = UDim2.new(1, -145, 0, 16), Position = UDim2.new(0, 14, 0, 26), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = oCfg.Desc or "اضغط لتغيير المفتاح", ZIndex = 17, Parent = row })
+			local keyBtn = Create("TextButton", { Size = UDim2.fromOffset(112, 30), Position = UDim2.new(1, -124, 0.5, -15), BackgroundColor3 = theme.Sidebar, Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = theme.Accent, Text = KeyCodeToName(key), AutoButtonColor = false, ZIndex = 18, Parent = row })
 			table.insert(DynamicRefs.AccentTexts, keyBtn)
 			table.insert(DynamicRefs.Strokes, Stroke(keyBtn, theme.Accent, 1, 0.35))
 			Corner(keyBtn, 8)
@@ -820,16 +786,16 @@ function KZLibrary:CreateWindow(cfg)
 			local minV, maxV = oCfg.Min or 0, oCfg.Max or 100
 			local decimals = oCfg.Decimals or 0
 			local val = math.clamp(oCfg.Default or minV, minV, maxV)
-			local row = Create("Frame", { Size = UDim2.new(1, 0, 0, 58), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, Parent = page })
+			local row = Create("Frame", { Size = UDim2.new(1, 0, 0, 58), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ZIndex = 16, Parent = page })
 			table.insert(DynamicRefs.GlassFrames, row)
 			table.insert(DynamicRefs.Corners, Corner(row, math.clamp(theme.Corner - 6, 0, 18)))
 			Stroke(row, theme.Stroke, 1, 0.35)
-			Create("TextLabel", { Size = UDim2.new(1, -90, 0, 20), Position = UDim2.new(0, 14, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = oCfg.Name or "Slider", Parent = row })
-			local valLbl = Create("TextLabel", { Size = UDim2.fromOffset(70, 20), Position = UDim2.new(1, -84, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = theme.Accent, Text = tostring(val), Parent = row })
+			Create("TextLabel", { Size = UDim2.new(1, -90, 0, 20), Position = UDim2.new(0, 14, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = oCfg.Name or "Slider", ZIndex = 17, Parent = row })
+			local valLbl = Create("TextLabel", { Size = UDim2.fromOffset(70, 20), Position = UDim2.new(1, -84, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = theme.Accent, Text = tostring(val), ZIndex = 17, Parent = row })
 			table.insert(DynamicRefs.AccentTexts, valLbl)
-			local track = Create("TextButton", { Size = UDim2.new(1, -28, 0, 8), Position = UDim2.new(0, 14, 0, 38), BackgroundColor3 = theme.Stroke, Text = "", AutoButtonColor = false, Parent = row })
+			local track = Create("TextButton", { Size = UDim2.new(1, -28, 0, 8), Position = UDim2.new(0, 14, 0, 38), BackgroundColor3 = theme.Stroke, Text = "", AutoButtonColor = false, ZIndex = 18, Parent = row })
 			Corner(track, 4)
-			local fill = Create("Frame", { Size = UDim2.fromScale((val - minV) / math.max(maxV - minV, 1), 1), BackgroundColor3 = theme.Accent, BorderSizePixel = 0, Parent = track })
+			local fill = Create("Frame", { Size = UDim2.fromScale((val - minV) / math.max(maxV - minV, 1), 1), BackgroundColor3 = theme.Accent, BorderSizePixel = 0, ZIndex = 19, Parent = track })
 			table.insert(DynamicRefs.AccentFills, fill)
 			Corner(fill, 4)
 
@@ -858,33 +824,32 @@ function KZLibrary:CreateWindow(cfg)
 			return { Set = function(_, v) val = math.clamp(v, minV, maxV); fill.Size = UDim2.fromScale((val - minV) / math.max(maxV - minV, 1), 1); valLbl.Text = tostring(val) end }
 		end
 
-		-- عجلة ألوان حقيقية (Saturation + Value + Hue)
 		function TabApi:AddColorWheel(oCfg)
 			oCfg = oCfg or {}
 			local hue, sat, val = 0.72, 0.75, 0.96
-			local card = Create("Frame", { Size = UDim2.new(1, 0, 0, 188), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, Parent = page })
+			local card = Create("Frame", { Size = UDim2.new(1, 0, 0, 188), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ZIndex = 16, Parent = page })
 			table.insert(DynamicRefs.GlassFrames, card)
 			table.insert(DynamicRefs.Corners, Corner(card, math.clamp(theme.Corner - 6, 0, 18)))
 			Stroke(card, theme.Stroke, 1, 0.35)
 
-			Create("TextLabel", { Size = UDim2.new(1, -120, 0, 22), Position = UDim2.new(0, 14, 0, 10), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = oCfg.Name or "Color Wheel", Parent = card })
-			local preview = Create("Frame", { Size = UDim2.fromOffset(38, 22), Position = UDim2.new(1, -52, 0, 10), BackgroundColor3 = theme.Accent, Parent = card })
+			Create("TextLabel", { Size = UDim2.new(1, -120, 0, 22), Position = UDim2.new(0, 14, 0, 10), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = oCfg.Name or "Color Wheel", ZIndex = 17, Parent = card })
+			local preview = Create("Frame", { Size = UDim2.fromOffset(38, 22), Position = UDim2.new(1, -52, 0, 10), BackgroundColor3 = theme.Accent, ZIndex = 17, Parent = card })
 			Corner(preview, 6)
 			Stroke(preview, Color3.new(1, 1, 1), 1, 0.6)
 
-			local svBox = Create("TextButton", { Size = UDim2.new(1, -66, 0, 124), Position = UDim2.new(0, 14, 0, 44), BackgroundColor3 = Color3.fromHSV(hue, 1, 1), Text = "", AutoButtonColor = false, Parent = card })
+			local svBox = Create("TextButton", { Size = UDim2.new(1, -66, 0, 124), Position = UDim2.new(0, 14, 0, 44), BackgroundColor3 = Color3.fromHSV(hue, 1, 1), Text = "", AutoButtonColor = false, ZIndex = 17, Parent = card })
 			Corner(svBox, 8)
 			Create("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(1, 1, 1)), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) }), Parent = svBox })
 
-			local valLayer = Create("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Parent = svBox })
+			local valLayer = Create("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 18, Parent = svBox })
 			Corner(valLayer, 8)
 			Create("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) }), Parent = valLayer })
 
-			local cursor = Create("Frame", { Size = UDim2.fromOffset(14, 14), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(sat, 1 - val), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 4, Parent = svBox })
+			local cursor = Create("Frame", { Size = UDim2.fromOffset(14, 14), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(sat, 1 - val), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 20, Parent = svBox })
 			Corner(cursor, 7)
 			Stroke(cursor, Color3.new(0, 0, 0), 2, 0)
 
-			local hueBar = Create("TextButton", { Size = UDim2.fromOffset(22, 124), Position = UDim2.new(1, -38, 0, 44), BackgroundColor3 = Color3.new(1, 1, 1), Text = "", AutoButtonColor = false, Parent = card })
+			local hueBar = Create("TextButton", { Size = UDim2.fromOffset(22, 124), Position = UDim2.new(1, -38, 0, 44), BackgroundColor3 = Color3.new(1, 1, 1), Text = "", AutoButtonColor = false, ZIndex = 17, Parent = card })
 			Corner(hueBar, 8)
 			Create("UIGradient", {
 				Rotation = 90,
@@ -942,44 +907,44 @@ function KZLibrary:CreateWindow(cfg)
 		end
 
 		function TabApi:AddDashboard()
-			local topCard = Create("Frame", { Size = UDim2.new(1, 0, 0, 96), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, Parent = page })
+			local topCard = Create("Frame", { Size = UDim2.new(1, 0, 0, 96), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ZIndex = 16, Parent = page })
 			table.insert(DynamicRefs.GlassFrames, topCard)
 			Corner(topCard, 12)
 			Stroke(topCard, theme.Stroke, 1, 0.35)
-			local avatar = Create("ImageLabel", { Size = UDim2.fromOffset(64, 64), Position = UDim2.new(0, 16, 0.5, -32), BackgroundColor3 = theme.Sidebar, Image = Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150), Parent = topCard })
+			local avatar = Create("ImageLabel", { Size = UDim2.fromOffset(64, 64), Position = UDim2.new(0, 16, 0.5, -32), BackgroundColor3 = theme.Sidebar, Image = Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150), ZIndex = 17, Parent = topCard })
 			Corner(avatar, 32)
 			table.insert(DynamicRefs.Strokes, Stroke(avatar, theme.Accent, 2, 0.1))
-			Create("TextLabel", { Size = UDim2.new(1, -240, 0, 24), Position = UDim2.new(0, 94, 0, 18), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = LocalPlayer.DisplayName .. " (@" .. LocalPlayer.Name .. ")", Parent = topCard })
+			Create("TextLabel", { Size = UDim2.new(1, -240, 0, 24), Position = UDim2.new(0, 94, 0, 18), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = LocalPlayer.DisplayName .. " (@" .. LocalPlayer.Name .. ")", ZIndex = 17, Parent = topCard })
 			local gameName = "Roblox Experience"
 			pcall(function() gameName = MarketplaceService:GetProductInfo(game.PlaceId).Name end)
-			Create("TextLabel", { Size = UDim2.new(1, -240, 0, 20), Position = UDim2.new(0, 94, 0, 46), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = gameName .. "  •  ID: " .. tostring(game.PlaceId), Parent = topCard })
-			local clockLbl = Create("TextLabel", { Size = UDim2.fromOffset(130, 32), Position = UDim2.new(1, -146, 0, 16), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = theme.Text, Text = "00:00:00", Parent = topCard })
+			Create("TextLabel", { Size = UDim2.new(1, -240, 0, 20), Position = UDim2.new(0, 94, 0, 46), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = gameName .. "  •  ID: " .. tostring(game.PlaceId), ZIndex = 17, Parent = topCard })
+			local clockLbl = Create("TextLabel", { Size = UDim2.fromOffset(130, 32), Position = UDim2.new(1, -146, 0, 16), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = theme.Text, Text = "00:00:00", ZIndex = 17, Parent = topCard })
 
-			local grid = Create("Frame", { Size = UDim2.new(1, 0, 0, 196), BackgroundTransparency = 1, Parent = page })
-			local perfCard = Create("Frame", { Size = UDim2.new(0.56, -6, 1, 0), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, Parent = grid })
+			local grid = Create("Frame", { Size = UDim2.new(1, 0, 0, 196), BackgroundTransparency = 1, ZIndex = 16, Parent = page })
+			local perfCard = Create("Frame", { Size = UDim2.new(0.56, -6, 1, 0), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ZIndex = 16, Parent = grid })
 			table.insert(DynamicRefs.GlassFrames, perfCard)
 			Corner(perfCard, 12)
 			Stroke(perfCard, theme.Stroke, 1, 0.35)
-			local fpsLbl = Create("TextLabel", { Size = UDim2.new(0.5, -16, 0, 38), Position = UDim2.new(0, 12, 0, 42), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = "60.0 FPS", Parent = perfCard })
-			local pingLbl = Create("TextLabel", { Size = UDim2.new(0.5, -16, 0, 38), Position = UDim2.new(0.5, 4, 0, 42), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = "0 ms", Parent = perfCard })
-			local barsHolder = Create("Frame", { Size = UDim2.new(1, -24, 0, 44), Position = UDim2.new(0, 12, 1, -58), BackgroundTransparency = 1, Parent = perfCard }, {
+			local fpsLbl = Create("TextLabel", { Size = UDim2.new(0.5, -16, 0, 38), Position = UDim2.new(0, 12, 0, 42), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = "60.0 FPS", ZIndex = 17, Parent = perfCard })
+			local pingLbl = Create("TextLabel", { Size = UDim2.new(0.5, -16, 0, 38), Position = UDim2.new(0.5, 4, 0, 42), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = "0 ms", ZIndex = 17, Parent = perfCard })
+			local barsHolder = Create("Frame", { Size = UDim2.new(1, -24, 0, 44), Position = UDim2.new(0, 12, 1, -58), BackgroundTransparency = 1, ZIndex = 17, Parent = perfCard }, {
 				Create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 4) }),
 			})
 			local bars = {}
 			for _ = 1, 24 do
-				local b = Create("Frame", { Size = UDim2.fromOffset(7, 18), BackgroundColor3 = theme.Accent, BorderSizePixel = 0, Parent = barsHolder })
+				local b = Create("Frame", { Size = UDim2.fromOffset(7, 18), BackgroundColor3 = theme.Accent, BorderSizePixel = 0, ZIndex = 18, Parent = barsHolder })
 				table.insert(DynamicRefs.AccentFills, b)
 				Corner(b, 3)
 				table.insert(bars, b)
 			end
 
-			local ctrlCard = Create("Frame", { Size = UDim2.new(0.44, -6, 1, 0), Position = UDim2.new(0.56, 12, 0, 0), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, Parent = grid })
+			local ctrlCard = Create("Frame", { Size = UDim2.new(0.44, -6, 1, 0), Position = UDim2.new(0.56, 12, 0, 0), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ZIndex = 16, Parent = grid })
 			table.insert(DynamicRefs.GlassFrames, ctrlCard)
 			Corner(ctrlCard, 12)
 			Stroke(ctrlCard, theme.Stroke, 1, 0.35)
 
 			local function makeQuickBtn(text, yPos, cb)
-				local b = Create("TextButton", { Size = UDim2.new(1, -24, 0, 42), Position = UDim2.new(0, 12, 0, yPos), BackgroundColor3 = theme.Sidebar, BackgroundTransparency = theme.Glass, Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = theme.Text, Text = text, AutoButtonColor = false, Parent = ctrlCard })
+				local b = Create("TextButton", { Size = UDim2.new(1, -24, 0, 42), Position = UDim2.new(0, 12, 0, yPos), BackgroundColor3 = theme.Sidebar, BackgroundTransparency = theme.Glass, Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = theme.Text, Text = text, AutoButtonColor = false, ZIndex = 18, Parent = ctrlCard })
 				Corner(b, 9)
 				Stroke(b, theme.Stroke, 1, 0.35)
 				AttachPress(b, 0.96, cb)
