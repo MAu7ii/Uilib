@@ -12,7 +12,7 @@ local ParentGui = (gethui and gethui()) or (pcall(function() return game:GetServ
 
 local KZLibrary = {
 	SourceUrl = "https://raw.githubusercontent.com/MAu7ii/Uilib/refs/heads/main/KZ%20ui%20lib",
-	Version = "4.3.0",
+	Version = "4.4.0",
 	Themes = {
 		Obsidian = {
 			Bg = Color3.fromRGB(10, 11, 18),
@@ -64,6 +64,7 @@ local KZLibrary = {
 		["copy"] = "rbxassetid://10709812159",
 		["eye"] = "rbxassetid://10723346959",
 		["home"] = "rbxassetid://10723407389",
+		["image"] = "rbxassetid://10723415040",
 		["key"] = "rbxassetid://10723416652",
 		["link"] = "rbxassetid://10723426722",
 		["maximize2"] = "rbxassetid://10734886496",
@@ -86,6 +87,16 @@ function KZLibrary:GetIcon(name)
 		if string.find(k, clean, 1, true) then return v end
 	end
 	return nil
+end
+
+-- تحويل الآيدي الرقمي إلى رابط صورة يدعم Image و Decal
+local function ResolveAssetId(raw)
+	if raw == nil then return nil, nil end
+	local digits = string.match(tostring(raw), "%d+")
+	if not digits or digits == "" or digits == "0" then
+		return nil, nil
+	end
+	return digits, ("rbxthumb://type=Asset&id=%s&w=420&h=420"):format(digits)
 end
 
 local function Create(class, props, children)
@@ -252,8 +263,9 @@ local function PlayIntro(parentGui, theme, cfg, onFinish)
 	Corner(logoHolder, 22)
 	Stroke(logoHolder, theme.Accent, 2, 0.1)
 
-	if introCfg.Image and introCfg.Image ~= "" and introCfg.Image ~= "rbxassetid://0" then
-		Create("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = introCfg.Image, ZIndex = 103, Parent = logoHolder })
+	local introDigits, introThumb = ResolveAssetId(introCfg.Image)
+	if introDigits then
+		Create("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = introThumb, ZIndex = 103, Parent = logoHolder })
 	else
 		Create("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 34, TextColor3 = theme.Text, Text = cfg.LogoLetter or string.sub(cfg.Title or "K", 1, 1), ZIndex = 103, Parent = logoHolder })
 	end
@@ -444,6 +456,21 @@ function KZLibrary:CreateWindow(cfg)
 	local mainCorner = Corner(Main, theme.Corner)
 	local mainStroke = Stroke(Main, theme.Accent, 1.5, 0.35)
 
+	-- طبقة صورة خلفية للواجهة (يدعم Image و Decal عبر rbxthumb + rbxassetid)
+	local BgImage = Create("ImageLabel", {
+		Name = "WindowBgImage",
+		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromScale(0, 0),
+		BackgroundTransparency = 1,
+		Image = "",
+		ImageTransparency = 0.65,
+		ScaleType = Enum.ScaleType.Crop,
+		Visible = false,
+		ZIndex = 11,
+		Parent = Main,
+	})
+	local bgImageCorner = Corner(BgImage, theme.Corner)
+
 	local scale = Create("UIScale", { Scale = GetSmartScale(), Parent = Main })
 	if workspace.CurrentCamera then
 		Track(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
@@ -523,7 +550,7 @@ function KZLibrary:CreateWindow(cfg)
 
 	local Tabs, ActiveTab = {}, nil
 	local DynamicRefs = {
-		WindowCorners = { mainCorner, topCorner, sidebarCorner },
+		WindowCorners = { mainCorner, bgImageCorner, topCorner, sidebarCorner },
 		Corners = {},
 		Strokes = {},
 		GlassFrames = {},
@@ -558,6 +585,22 @@ function KZLibrary:CreateWindow(cfg)
 			t.Button.Visible = (q == "" or string.find(string.lower(t.Name), q, 1, true) ~= nil)
 		end
 	end))
+
+	-- دوال تعيين وإزالة صورة الواجهة (يدعم Image و Decal بالرقم فقط)
+	function WindowApi:SetBackgroundImage(rawId)
+		local digits, thumbUrl = ResolveAssetId(rawId)
+		if not digits then
+			return false
+		end
+		BgImage.Image = thumbUrl
+		BgImage.Visible = true
+		return true
+	end
+
+	function WindowApi:ResetBackgroundImage()
+		BgImage.Image = ""
+		BgImage.Visible = false
+	end
 
 	function WindowApi:SetIdentity(info)
 		info = info or {}
@@ -646,6 +689,78 @@ function KZLibrary:CreateWindow(cfg)
 
 		function TabApi:AddSection(title)
 			Create("TextLabel", { Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = string.upper(title), ZIndex = 16, Parent = page })
+		end
+
+		function TabApi:AddImagePicker(oCfg)
+			oCfg = oCfg or {}
+			local card = Create("Frame", { Size = UDim2.new(1, 0, 0, 102), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ZIndex = 16, Parent = page })
+			table.insert(DynamicRefs.GlassFrames, card)
+			table.insert(DynamicRefs.Corners, Corner(card, math.clamp(theme.Corner - 6, 0, 18)))
+			Stroke(card, theme.Stroke, 1, 0.35)
+
+			Create("TextLabel", { Size = UDim2.new(1, -28, 0, 20), Position = UDim2.new(0, 14, 0, 8), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = oCfg.Name or "Window Background Image", ZIndex = 17, Parent = card })
+
+			local idBox = Create("TextBox", {
+				Size = UDim2.new(1, -28, 0, 32),
+				Position = UDim2.new(0, 14, 0, 30),
+				BackgroundColor3 = theme.Sidebar,
+				Font = Enum.Font.GothamMedium,
+				TextSize = 12,
+				PlaceholderText = "اكتب الآيدي فقط (بدون rbxassetid://) - يدعم Image & Decal",
+				PlaceholderColor3 = theme.Muted,
+				TextColor3 = theme.Text,
+				Text = "",
+				ClearTextOnFocus = false,
+				ZIndex = 17,
+				Parent = card,
+			})
+			Corner(idBox, 8)
+			Stroke(idBox, theme.Stroke, 1, 0.35)
+
+			local applyBtn = Create("TextButton", {
+				Size = UDim2.new(0.5, -19, 0, 28),
+				Position = UDim2.new(0, 14, 0, 66),
+				BackgroundColor3 = theme.Accent,
+				Font = Enum.Font.GothamBold,
+				TextSize = 12,
+				TextColor3 = Color3.new(1, 1, 1),
+				Text = "تم (Apply)",
+				AutoButtonColor = false,
+				ZIndex = 18,
+				Parent = card,
+			})
+			table.insert(DynamicRefs.AccentFills, applyBtn)
+			Corner(applyBtn, 8)
+
+			local resetBtn = Create("TextButton", {
+				Size = UDim2.new(0.5, -19, 0, 28),
+				Position = UDim2.new(0.5, 5, 0, 66),
+				BackgroundColor3 = theme.Sidebar,
+				Font = Enum.Font.GothamBold,
+				TextSize = 12,
+				TextColor3 = theme.Text,
+				Text = "إعادة تعيين (Reset)",
+				AutoButtonColor = false,
+				ZIndex = 18,
+				Parent = card,
+			})
+			Corner(resetBtn, 8)
+			Stroke(resetBtn, theme.Stroke, 1, 0.35)
+
+			AttachPress(applyBtn, 0.94, function()
+				local ok = WindowApi:SetBackgroundImage(idBox.Text)
+				if ok then
+					WindowApi:Notify({ Title = notifyDefaultTitle, Text = "تم تطبيق الصورة على الواجهة بنجاح.", Type = "success", Duration = 2.5 })
+				else
+					WindowApi:Notify({ Title = notifyDefaultTitle, Text = "يرجى إدخال آيدي رقمي صحيح.", Type = "warning", Duration = 2.5 })
+				end
+			end)
+
+			AttachPress(resetBtn, 0.94, function()
+				idBox.Text = ""
+				WindowApi:ResetBackgroundImage()
+				WindowApi:Notify({ Title = notifyDefaultTitle, Text = "تمت إزالة الصورة وإعادة التعيين.", Type = "info", Duration = 2.2 })
+			end)
 		end
 
 		function TabApi:AddButton(oCfg)
@@ -973,6 +1088,7 @@ function KZLibrary:CreateWindow(cfg)
 		cfgTab:AddSection("Appearance & Luxury")
 		cfgTab:AddSlider({ Name = "Window Transparency", Min = 0, Max = 0.7, Decimals = 2, Default = theme.Glass, Callback = function(v) WindowApi:SetTransparency(v) end })
 		cfgTab:AddSlider({ Name = "UICorner Radius", Min = 0, Max = 36, Decimals = 0, Default = theme.Corner, Callback = function(v) WindowApi:SetCornerRadius(v) end })
+		cfgTab:AddImagePicker({ Name = "Background Image (ID Only)" })
 		cfgTab:AddColorWheel({ Name = "Accent Color Wheel", Callback = function(col) WindowApi:SetAccentColor(col) end })
 		return cfgTab
 	end
