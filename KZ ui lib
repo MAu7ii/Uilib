@@ -1,5 +1,6 @@
--- KZ ui lib (محدث مع دعم HeaderBadge أخضر علوي قابل للتخصيص)
+-- KZ ui lib (مطور مع دعم HeaderBadge أخضر علوي قابل للتخصيص)
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local TextService = game:GetService("TextService")
 
@@ -296,7 +297,7 @@ function KZ:CreateWindow(opts)
 	title.Text = tostring(opts.Title or "KZ HUB")
 	title.Parent = header
 
-	-- الشارة الخضراء المدمجة في المكتبة (HeaderBadge)[span_1](start_span)[span_1](end_span)
+	-- الشارة الخضراء المدمجة في المكتبة (HeaderBadge)
 	local badgeCfg = opts.HeaderBadge or {}
 	local badgeEnabled = (badgeCfg.Enabled == true)
 	local badgeText = tostring(badgeCfg.Text or "LIVE")
@@ -325,6 +326,35 @@ function KZ:CreateWindow(opts)
 	sidebar.Size = UDim2.new(0, 140, 1, -54)
 	sidebar.Position = UDim2.new(0, 6, 0, 50)
 	sidebar.BackgroundTransparency = 1
+	sidebar.Parent = main
+	local sideLayout = Instance.new("UIListLayout")
+	sideLayout.Padding = UDim.new(0, 6)
+	sideLayout.Parent = sidebar
+
+	local content = Instance.new("Frame")
+	content.Size = UDim2.new(1, -160, 1, -54)
+	content.Position = UDim2.new(0, 154, 0, 50)
+	content.BackgroundTransparency = 1
+	content.Parent = main
+
+	local win = setmetatable({
+		_gui = gui,
+		_theme = theme,
+		_sidebar = sidebar,
+		_content = content,
+		_tabs = {},
+		_badgeFrame = badgeFrame,
+		_badgeLabel = badgeLabel,
+		_badgeEnabled = badgeEnabled,
+		_badgeText = badgeText,
+	}, WindowMethods)
+
+	win:SetBadgeText(badgeText)
+	return win
+end
+
+return KZ
+bar.BackgroundTransparency = 1
 	sidebar.Parent = main
 	local sideLayout = Instance.new("UIListLayout")
 	sideLayout.Padding = UDim.new(0, 6)
