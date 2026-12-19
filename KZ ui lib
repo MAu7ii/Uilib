@@ -1,4 +1,4 @@
--- KZ ui lib (محدث مع دعم HeaderBadge أخضر علوي قابل للتخصيص)
+-- KZ ui lib (استعادة طابع الواجهة القديمة + إصلاح أرقام السلايدر + HeaderBadge أخضر)
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local TextService = game:GetService("TextService")
@@ -8,47 +8,404 @@ local LocalPlayer = Players.LocalPlayer
 local KZ = {}
 KZ.__index = KZ
 
-local Themes = {
-	SlateDark = {
-		Bg = Color3.fromRGB(15, 23, 42),
-		Header = Color3.fromRGB(24, 35, 58),
-		Panel = Color3.fromRGB(30, 41, 59),
-		Text = Color3.fromRGB(248, 250, 252),
-		SubText = Color3.fromRGB(148, 163, 184),
-		Accent = Color3.fromRGB(56, 189, 248),
-		Stroke = Color3.fromRGB(51, 65, 85),
-		BadgeBg = Color3.fromRGB(34, 197, 94),
-		BadgeStroke = Color3.fromRGB(134, 239, 172),
-		BadgeText = Color3.fromRGB(9, 20, 14),
-	},
+local Theme = {
+	Bg = Color3.fromRGB(22, 30, 46),
+	Header = Color3.fromRGB(18, 25, 39),
+	Tab = Color3.fromRGB(30, 41, 59),
+	TabActive = Color3.fromRGB(45, 62, 90),
+	Row = Color3.fromRGB(32, 43, 62),
+	Stroke = Color3.fromRGB(63, 86, 122),
+	Text = Color3.fromRGB(235, 241, 248),
+	Muted = Color3.fromRGB(155, 171, 194),
+	BadgeBg = Color3.fromRGB(34, 197, 94),
+	BadgeStroke = Color3.fromRGB(134, 239, 172),
+	BadgeText = Color3.fromRGB(9, 20, 14),
 }
 
-local function makeCorner(parent, radius)
+local function roundNum(val, decimals)
+	local d = tonumber(decimals) or 0
+	if d <= 0 then
+		return math.floor(val + 0.5)
+	end
+	local mult = 10 ^ d
+	return math.floor(val * mult + 0.5) / mult
+end
+
+local function corner(parent, r)
 	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius)
+	c.CornerRadius = UDim.new(0, r)
 	c.Parent = parent
 	return c
 end
 
-local function makeStroke(parent, color, thickness, transparency)
+local function stroke(parent, col, thick, trans)
 	local s = Instance.new("UIStroke")
-	s.Color = color
-	s.Thickness = thickness or 1
-	s.Transparency = transparency or 0
+	s.Color = col
+	s.Thickness = thick or 1
+	s.Transparency = trans or 0.35
 	s.Parent = parent
 	return s
 end
 
-local function makeDraggable(dragHandle, target)
-	local dragging = false
-	local dragInput, dragStart, startPos
-
-	dragHandle.InputBegan:Connect(function(input)
+local function makeDraggable(handle, target)
+	local dragging, dragInput, dragStart, startPos = false, nil, nil, nil
+	handle.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			dragging = true
 			dragStart = input.Position
 			startPos = target.Position
 			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+	handle.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and input == dragInput then
+			local delta = input.Position - dragStart
+			target.Position = UDim2.new(
+				startPos.X.Scale, startPos.X.Offset + delta.X,
+				startPos.Y.Scale, startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+end
+
+local Window = {}
+Window.__index = Window
+
+function Window:SetBadgeVisible(visible)
+	self._badgeEnabled = (visible == true)
+	if self._badgeFrame then
+		self._badgeFrame.Visible = self._badgeEnabled
+	end
+end
+
+function Window:SetBadgeText(text)
+	local clean = tostring(text or "")
+	if clean == "" then clean = "KZ" end
+	self._badgeText = clean
+	if self._badgeLabel and self._badgeFrame then
+		self._badgeLabel.Text = clean
+		local ok, bounds = pcall(function()
+			return TextService:GetTextSize(clean, self._badgeLabel.TextSize, self._badgeLabel.Font, Vector2.new(220, 26))
+		end)
+		local w = (ok and bounds and bounds.X) or (#clean * 8)
+		self._badgeFrame.Size = UDim2.new(0, math.clamp(w + 20, 44, 180), 0, 20)
+	end
+end
+
+function Window:SetBadge(text, visible)
+	if text ~= nil then self:SetBadgeText(text) end
+	if visible ~= nil then self:SetBadgeVisible(visible) end
+end
+
+function Window:Notify(cfg)
+	cfg = cfg or {}
+	local n = Instance.new("Frame")
+	n.Size = UDim2.new(0, 280, 0, 56)
+	n.Position = UDim2.new(1, -296, 1, -72)
+	n.BackgroundColor3 = Theme.Header
+	n.Parent = self._gui
+	corner(n, 10)
+	stroke(n, Theme.Stroke, 1, 0.25)
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, -16, 0, 20)
+	title.Position = UDim2.new(0, 8, 0, 4)
+	title.BackgroundTransparency = 1
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Font = Enum.Font.GothamBold
+	title.TextSize = 12
+	title.TextColor3 = Theme.Text
+	title.Text = tostring(cfg.Title or "KZ HUB")
+	title.Parent = n
+
+	local body = Instance.new("TextLabel")
+	body.Size = UDim2.new(1, -16, 0, 28)
+	body.Position = UDim2.new(0, 8, 0, 24)
+	body.BackgroundTransparency = 1
+	body.TextXAlignment = Enum.TextXAlignment.Left
+	body.TextWrapped = true
+	body.Font = Enum.Font.Gotham
+	body.TextSize = 11
+	body.TextColor3 = Theme.Muted
+	body.Text = tostring(cfg.Text or "")
+	body.Parent = n
+
+	task.delay(tonumber(cfg.Duration) or 2.2, function()
+		if n and n.Parent then n:Destroy() end
+	end)
+end
+
+function Window:AddTab(name)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, 0, 0, 36)
+	btn.BackgroundColor3 = (#self._tabs == 0) and Theme.TabActive or Theme.Tab
+	btn.Text = tostring(name)
+	btn.Font = Enum.Font.GothamMedium
+	btn.TextSize = 13
+	btn.TextColor3 = Theme.Text
+	btn.Parent = self._sidebar
+	corner(btn, 8)
+	stroke(btn, Theme.Stroke, 1, 0.55)
+
+	local page = Instance.new("ScrollingFrame")
+	page.Size = UDim2.fromScale(1, 1)
+	page.BackgroundTransparency = 1
+	page.ScrollBarThickness = 3
+	page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	page.CanvasSize = UDim2.new(0, 0, 0, 0)
+	page.Visible = (#self._tabs == 0)
+	page.Parent = self._content
+
+	local list = Instance.new("UIListLayout")
+	list.Padding = UDim.new(0, 8)
+	list.Parent = page
+
+	local tabEntry = { Button = btn, Page = page }
+	table.insert(self._tabs, tabEntry)
+
+	btn.MouseButton1Click:Connect(function()
+		for _, t in ipairs(self._tabs) do
+			t.Page.Visible = false
+			t.Button.BackgroundColor3 = Theme.Tab
+		end
+		page.Visible = true
+		btn.BackgroundColor3 = Theme.TabActive
+	end)
+
+	local api = {}
+
+	function api:AddSection(title)
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.new(1, -6, 0, 20)
+		lbl.BackgroundTransparency = 1
+		lbl.TextXAlignment = Enum.TextXAlignment.Left
+		lbl.Font = Enum.Font.GothamBold
+		lbl.TextSize = 12
+		lbl.TextColor3 = Theme.Muted
+		lbl.Text = tostring(title)
+		lbl.Parent = page
+	end
+
+	function api:AddDashboard() end
+
+	function api:AddToggle(cfg)
+		local state = (cfg.Default == true)
+		local row = Instance.new("TextButton")
+		row.Size = UDim2.new(1, -6, 0, 42)
+		row.BackgroundColor3 = Theme.Row
+		row.Font = Enum.Font.GothamMedium
+		row.TextSize = 13
+		row.TextColor3 = Theme.Text
+		row.Parent = page
+		corner(row, 8)
+		stroke(row, Theme.Stroke, 1, 0.5)
+
+		local function paint()
+			row.Text = ("%s : %s"):format(tostring(cfg.Name), state and "ON" or "OFF")
+		end
+		paint()
+
+		row.MouseButton1Click:Connect(function()
+			state = not state
+			paint()
+			if cfg.Callback then cfg.Callback(state) end
+		end)
+	end
+
+	function api:AddSlider(cfg)
+		local minV = tonumber(cfg.Min) or 0
+		local maxV = tonumber(cfg.Max) or 100
+		local dec = tonumber(cfg.Decimals) or 0
+		local val = roundNum(tonumber(cfg.Default) or minV, dec)
+
+		local row = Instance.new("TextButton")
+		row.Size = UDim2.new(1, -6, 0, 40)
+		row.BackgroundColor3 = Theme.Row
+		row.Font = Enum.Font.Gotham
+		row.TextSize = 12
+		row.TextColor3 = Theme.Text
+		row.Parent = page
+		corner(row, 8)
+		stroke(row, Theme.Stroke, 1, 0.5)
+
+		local function paint()
+			row.Text = ("%s: %s"):format(tostring(cfg.Name), tostring(val))
+		end
+		paint()
+
+		row.MouseButton1Click:Connect(function()
+			local step = (dec > 0) and (1 / (10 ^ dec)) or 5
+			val = roundNum(val + step, dec)
+			if val > maxV then val = minV end
+			paint()
+			if cfg.Callback then cfg.Callback(val) end
+		end)
+	end
+
+	function api:AddButton(cfg)
+		local row = Instance.new("TextButton")
+		row.Size = UDim2.new(1, -6, 0, 38)
+		row.BackgroundColor3 = Theme.TabActive
+		row.Font = Enum.Font.GothamBold
+		row.TextSize = 13
+		row.TextColor3 = Theme.Text
+		row.Text = tostring(cfg.Name)
+		row.Parent = page
+		corner(row, 8)
+		stroke(row, Theme.Stroke, 1, 0.4)
+		row.MouseButton1Click:Connect(function()
+			if cfg.Callback then cfg.Callback() end
+		end)
+	end
+
+	function api:AddInput(cfg)
+		local box = Instance.new("TextBox")
+		box.Size = UDim2.new(1, -6, 0, 38)
+		box.BackgroundColor3 = Theme.Row
+		box.Font = Enum.Font.Gotham
+		box.TextSize = 12
+		box.TextColor3 = Theme.Text
+		box.PlaceholderText = tostring(cfg.Name or "اكتب هنا")
+		box.Text = tostring(cfg.Default or "")
+		box.ClearTextOnFocus = false
+		box.Parent = page
+		corner(box, 8)
+		stroke(box, Theme.Stroke, 1, 0.5)
+		box.FocusLost:Connect(function()
+			if cfg.Callback then cfg.Callback(box.Text) end
+		end)
+	end
+
+	return api
+end
+
+function Window:AddConfigTab(name)
+	return self:AddTab(name or "Config")
+end
+
+function KZ:CreateWindow(opts)
+	opts = opts or {}
+	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "KZ_HUB_GUI"
+	gui.ResetOnSpawn = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = playerGui
+
+	local main = Instance.new("Frame")
+	main.Name = "MainWindow"
+	main.Size = UDim2.new(0, 620, 0, 360)
+	main.Position = UDim2.new(0.5, -310, 0.5, -180)
+	main.BackgroundColor3 = Theme.Bg
+	main.Parent = gui
+	corner(main, 14)
+	stroke(main, Theme.Stroke, 1.2, 0.3)
+
+	local top = Instance.new("Frame")
+	top.Size = UDim2.new(1, 0, 0, 44)
+	top.BackgroundColor3 = Theme.Header
+	top.Parent = main
+	corner(top, 14)
+	makeDraggable(top, main)
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(0, 120, 1, 0)
+	title.Position = UDim2.new(0, 14, 0, 0)
+	title.BackgroundTransparency = 1
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Font = Enum.Font.GothamBold
+	title.TextSize = 14
+	title.TextColor3 = Theme.Text
+	title.Text = tostring(opts.Title or "KZ HUB")
+	title.Parent = top
+
+	-- الشارة الخضراء العلوية بجانب العنوان[span_3](start_span)[span_3](end_span)[span_4](start_span)[span_4](end_span)
+	local badgeCfg = opts.HeaderBadge or {}
+	local badgeEnabled = (badgeCfg.Enabled == true)
+	local badgeText = tostring(badgeCfg.Text or "LIVE")
+
+	local badgeFrame = Instance.new("Frame")
+	badgeFrame.Name = "HeaderBadge"
+	badgeFrame.AnchorPoint = Vector2.new(0, 0.5)
+	badgeFrame.Position = UDim2.new(0, 102, 0.5, 0)
+	badgeFrame.Size = UDim2.new(0, 56, 0, 20)
+	badgeFrame.BackgroundColor3 = Theme.BadgeBg
+	badgeFrame.Visible = badgeEnabled
+	badgeFrame.Parent = top
+	corner(badgeFrame, 999)
+	stroke(badgeFrame, Theme.BadgeStroke, 1, 0.35)
+
+	local badgeLabel = Instance.new("TextLabel")
+	badgeLabel.Size = UDim2.fromScale(1, 1)
+	badgeLabel.BackgroundTransparency = 1
+	badgeLabel.Font = Enum.Font.GothamBold
+	badgeLabel.TextSize = 11
+	badgeLabel.TextColor3 = Theme.BadgeText
+	badgeLabel.Text = badgeText
+	badgeLabel.Parent = badgeFrame
+
+	-- شعار علوي في المنتصف (أقرب لروح الواجهة القديمة)[span_5](start_span)[span_5](end_span)
+	local logoHolder = Instance.new("Frame")
+	logoHolder.AnchorPoint = Vector2.new(0.5, 0)
+	logoHolder.Position = UDim2.new(0.5, 0, 0, 8)
+	logoHolder.Size = UDim2.new(0, 54, 0, 54)
+	logoHolder.BackgroundColor3 = Theme.Header
+	logoHolder.Parent = main
+	corner(logoHolder, 12)
+	stroke(logoHolder, Theme.Stroke, 1.5, 0.2)
+
+	local logoLetter = Instance.new("TextLabel")
+	logoLetter.Size = UDim2.fromScale(1, 1)
+	logoLetter.BackgroundTransparency = 1
+	logoLetter.Font = Enum.Font.GothamBlack
+	logoLetter.TextSize = 22
+	logoLetter.TextColor3 = Theme.Text
+	logoLetter.Text = tostring(opts.LogoLetter or "K")
+	logoLetter.Parent = logoHolder
+
+	local sidebar = Instance.new("Frame")
+	sidebar.Size = UDim2.new(0, 148, 1, -60)
+	sidebar.Position = UDim2.new(0, 12, 0, 54)
+	sidebar.BackgroundTransparency = 1
+	sidebar.Parent = main
+
+	local sideList = Instance.new("UIListLayout")
+	sideList.Padding = UDim.new(0, 8)
+	sideList.Parent = sidebar
+
+	local content = Instance.new("Frame")
+	content.Size = UDim2.new(1, -180, 1, -76)
+	content.Position = UDim2.new(0, 170, 0, 68)
+	content.BackgroundTransparency = 1
+	content.Parent = main
+
+	local win = setmetatable({
+		_gui = gui,
+		_sidebar = sidebar,
+		_content = content,
+		_tabs = {},
+		_badgeFrame = badgeFrame,
+		_badgeLabel = badgeLabel,
+		_badgeEnabled = badgeEnabled,
+		_badgeText = badgeText,
+	}, Window)
+
+	win:SetBadgeText(badgeText)
+	return win
+end
+
+return KZ
+
 				if input.UserInputState == Enum.UserInputState.End then
 					dragging = false
 				end
