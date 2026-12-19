@@ -1,1124 +1,355 @@
+-- KZ ui lib (محدث مع دعم HeaderBadge أخضر علوي قابل للتخصيص)
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
-local TeleportService = game:GetService("TeleportService")
-local HttpService = game:GetService("HttpService")
-local MarketplaceService = game:GetService("MarketplaceService")
+local TextService = game:GetService("TextService")
 
 local LocalPlayer = Players.LocalPlayer
-local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
-local ParentGui = (gethui and gethui()) or (pcall(function() return game:GetService("CoreGui") end) and game:GetService("CoreGui")) or PlayerGui
 
-local KZLibrary = {
-	SourceUrl = "https://raw.githubusercontent.com/MAu7ii/Uilib/refs/heads/main/KZ%20ui%20lib",
-	Version = "4.5.0",
-	Themes = {
-		SlateDark = {
-			Bg = Color3.fromRGB(16, 17, 20),
-			BgTint = Color3.fromRGB(32, 34, 39),
-			Sidebar = Color3.fromRGB(22, 23, 27),
-			Card = Color3.fromRGB(30, 32, 37),
-			Stroke = Color3.fromRGB(72, 76, 86),
-			Accent = Color3.fromRGB(148, 155, 170),
-			AccentSoft = Color3.fromRGB(48, 51, 58),
-			Live = Color3.fromRGB(34, 197, 94),
-			Text = Color3.fromRGB(244, 246, 250),
-			Muted = Color3.fromRGB(156, 162, 174),
-			Glass = 0.14,
-			Corner = 18,
-		},
-		Obsidian = {
-			Bg = Color3.fromRGB(10, 11, 18),
-			BgTint = Color3.fromRGB(36, 20, 68),
-			Sidebar = Color3.fromRGB(14, 15, 25),
-			Card = Color3.fromRGB(20, 22, 36),
-			Stroke = Color3.fromRGB(74, 62, 122),
-			Accent = Color3.fromRGB(139, 92, 246),
-			AccentSoft = Color3.fromRGB(52, 32, 98),
-			Live = Color3.fromRGB(34, 197, 94),
-			Text = Color3.fromRGB(246, 247, 255),
-			Muted = Color3.fromRGB(152, 158, 186),
-			Glass = 0.14,
-			Corner = 18,
-		},
-		CyberCyan = {
-			Bg = Color3.fromRGB(8, 14, 22),
-			BgTint = Color3.fromRGB(10, 46, 66),
-			Sidebar = Color3.fromRGB(11, 19, 30),
-			Card = Color3.fromRGB(16, 27, 41),
-			Stroke = Color3.fromRGB(34, 76, 102),
-			Accent = Color3.fromRGB(34, 211, 238),
-			AccentSoft = Color3.fromRGB(15, 64, 84),
-			Live = Color3.fromRGB(16, 185, 129),
-			Text = Color3.fromRGB(238, 250, 255),
-			Muted = Color3.fromRGB(136, 168, 190),
-			Glass = 0.15,
-			Corner = 18,
-		},
-		CrimsonVoid = {
-			Bg = Color3.fromRGB(16, 9, 14),
-			BgTint = Color3.fromRGB(62, 16, 35),
-			Sidebar = Color3.fromRGB(21, 12, 18),
-			Card = Color3.fromRGB(30, 17, 25),
-			Stroke = Color3.fromRGB(92, 38, 58),
-			Accent = Color3.fromRGB(244, 63, 94),
-			AccentSoft = Color3.fromRGB(84, 22, 42),
-			Live = Color3.fromRGB(34, 197, 94),
-			Text = Color3.fromRGB(255, 244, 247),
-			Muted = Color3.fromRGB(184, 144, 158),
-			Glass = 0.14,
-			Corner = 18,
-		},
-	},
-	Icons = {
-		["activity"] = "rbxassetid://10709752035",
-		["check"] = "rbxassetid://10709790644",
-		["chevrondown"] = "rbxassetid://10709790948",
-		["copy"] = "rbxassetid://10709812159",
-		["eye"] = "rbxassetid://10723346959",
-		["home"] = "rbxassetid://10723407389",
-		["image"] = "rbxassetid://10723415040",
-		["key"] = "rbxassetid://10723416652",
-		["link"] = "rbxassetid://10723426722",
-		["maximize2"] = "rbxassetid://10734886496",
-		["minimize"] = "rbxassetid://10734895698",
-		["palette"] = "rbxassetid://10734910430",
-		["settings"] = "rbxassetid://10734950309",
-		["shield"] = "rbxassetid://10734951847",
-		["sliders"] = "rbxassetid://10734963400",
-		["swords"] = "rbxassetid://10734975692",
-		["x"] = "rbxassetid://10747384394",
+local KZ = {}
+KZ.__index = KZ
+
+local Themes = {
+	SlateDark = {
+		Bg = Color3.fromRGB(15, 23, 42),
+		Header = Color3.fromRGB(24, 35, 58),
+		Panel = Color3.fromRGB(30, 41, 59),
+		Text = Color3.fromRGB(248, 250, 252),
+		SubText = Color3.fromRGB(148, 163, 184),
+		Accent = Color3.fromRGB(56, 189, 248),
+		Stroke = Color3.fromRGB(51, 65, 85),
+		BadgeBg = Color3.fromRGB(34, 197, 94),
+		BadgeStroke = Color3.fromRGB(134, 239, 172),
+		BadgeText = Color3.fromRGB(9, 20, 14),
 	},
 }
 
-function KZLibrary:GetIcon(name)
-	if type(name) ~= "string" or name == "" then return nil end
-	if string.find(name, "rbxassetid://") then return name end
-	local clean = string.lower(name):gsub("lucide", ""):gsub("-", ""):gsub(" ", "")
-	if self.Icons[clean] then return self.Icons[clean] end
-	for k, v in pairs(self.Icons) do
-		if string.find(k, clean, 1, true) then return v end
-	end
-	return nil
+local function makeCorner(parent, radius)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius)
+	c.Parent = parent
+	return c
 end
 
-local function ResolveAssetId(raw)
-	if raw == nil then return nil, nil end
-	local digits = string.match(tostring(raw), "%d+")
-	if not digits or digits == "" or digits == "0" then
-		return nil, nil
-	end
-	return digits, ("rbxthumb://type=Asset&id=%s&w=420&h=420"):format(digits)
+local function makeStroke(parent, color, thickness, transparency)
+	local s = Instance.new("UIStroke")
+	s.Color = color
+	s.Thickness = thickness or 1
+	s.Transparency = transparency or 0
+	s.Parent = parent
+	return s
 end
 
-local function Create(class, props, children)
-	local inst = Instance.new(class)
-	for k, v in pairs(props or {}) do inst[k] = v end
-	for _, child in ipairs(children or {}) do child.Parent = inst end
-	return inst
-end
+local function makeDraggable(dragHandle, target)
+	local dragging = false
+	local dragInput, dragStart, startPos
 
-local function Corner(parent, radius)
-	return Create("UICorner", { CornerRadius = UDim.new(0, radius or 8), Parent = parent })
-end
-
-local function Stroke(parent, color, thickness, transparency)
-	return Create("UIStroke", {
-		Color = color,
-		Thickness = thickness or 1,
-		Transparency = transparency or 0,
-		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		Parent = parent,
-	})
-end
-
-local function Tween(inst, props, time, style)
-	local t = TweenService:Create(inst, TweenInfo.new(time or 0.16, style or Enum.EasingStyle.Quint, Enum.EasingDirection.Out), props)
-	t:Play()
-	return t
-end
-
-local function AttachPress(btn, downScale, callback)
-	downScale = downScale or 0.94
-	if btn:IsA("GuiButton") then
-		btn.Active = true
-	end
-	local scale = btn:FindFirstChildOfClass("UIScale") or Create("UIScale", { Scale = 1, Parent = btn })
-	local origBg = btn.BackgroundTransparency
-
-	local function resetIdle()
-		Tween(scale, { Scale = 1 }, 0.12)
-		if btn:IsA("GuiObject") then
-			Tween(btn, { BackgroundTransparency = origBg }, 0.12)
-		end
-	end
-
-	btn.MouseButton1Down:Connect(function()
-		origBg = btn.BackgroundTransparency
-		Tween(scale, { Scale = downScale }, 0.07)
-		if btn:IsA("GuiObject") then
-			Tween(btn, { BackgroundTransparency = math.clamp(origBg - 0.14, 0, 0.95) }, 0.07)
-		end
-	end)
-
-	btn.MouseButton1Up:Connect(resetIdle)
-	btn.MouseLeave:Connect(resetIdle)
-
-	btn.Activated:Connect(function()
-		resetIdle()
-		if callback then
-			task.spawn(callback)
-		end
-	end)
-end
-
-local function SafeCopy(text, onDone)
-	if setclipboard and text and text ~= "" then
-		pcall(setclipboard, text)
-		if onDone then onDone() end
-	end
-end
-
-local function GetSmartScale()
-	local cam = workspace.CurrentCamera
-	local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
-	local isTouch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-	local s = math.min((vp.X * (isTouch and 0.92 or 0.78)) / 800, (vp.Y * (isTouch and 0.85 or 0.78)) / 485)
-	return isTouch and math.clamp(s, 0.52, 0.94) or math.clamp(s, 0.66, 1.06)
-end
-
-local function MakeDraggable(dragHandle, target)
-	target = target or dragHandle
-	local dragging, dragInput, dragStart, startPos
 	dragHandle.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			dragging = true
 			dragStart = input.Position
 			startPos = target.Position
 			input.Changed:Connect(function()
-				if input.UserInputState == Enum.UserInputState.End then dragging = false end
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
 			end)
 		end
 	end)
+
 	dragHandle.InputChanged:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
 			dragInput = input
 		end
 	end)
+
 	UserInputService.InputChanged:Connect(function(input)
-		if input == dragInput and dragging then
+		if dragging and input == dragInput then
 			local delta = input.Position - dragStart
-			target.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+			target.Position = UDim2.new(
+				startPos.X.Scale, startPos.X.Offset + delta.X,
+				startPos.Y.Scale, startPos.Y.Offset + delta.Y
+			)
 		end
 	end)
 end
 
-local function KeyCodeToName(key)
-	if typeof(key) == "EnumItem" then return key.Name end
-	if type(key) == "string" then return key end
-	return "None"
+local WindowMethods = {}
+WindowMethods.__index = WindowMethods
+
+function WindowMethods:SetBadgeVisible(visible)
+	self._badgeEnabled = (visible == true)
+	if self._badgeFrame then
+		self._badgeFrame.Visible = self._badgeEnabled
+	end
 end
 
-local function PlayIntro(parentGui, theme, cfg, onFinish)
-	local introCfg = cfg.Intro
-	if not introCfg or introCfg.Enabled ~= true then
-		onFinish()
-		return
-	end
-
-	local finished = false
-	local overlay = Create("Frame", {
-		Name = "KZ_Intro",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = theme.Bg,
-		BackgroundTransparency = 0.05,
-		ZIndex = 100,
-		Active = true,
-		Parent = parentGui,
-	})
-
-	local card = Create("Frame", {
-		Size = UDim2.fromOffset(420, 230),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		BackgroundColor3 = theme.Card,
-		BackgroundTransparency = 0.08,
-		ZIndex = 101,
-		Parent = overlay,
-	})
-	Corner(card, 22)
-	Stroke(card, theme.Accent, 1.8, 0.15)
-
-	local skipBtn = Create("TextButton", {
-		Size = UDim2.fromOffset(74, 28),
-		Position = UDim2.new(1, -86, 0, 12),
-		BackgroundColor3 = theme.Sidebar,
-		Font = Enum.Font.GothamBold,
-		TextSize = 11,
-		TextColor3 = theme.Text,
-		Text = "Skip ›",
-		AutoButtonColor = false,
-		ZIndex = 105,
-		Parent = card,
-	})
-	Corner(skipBtn, 8)
-	Stroke(skipBtn, theme.Stroke, 1, 0.3)
-
-	local logoHolder = Create("Frame", {
-		Size = UDim2.fromOffset(74, 74),
-		Position = UDim2.new(0.5, -37, 0, 26),
-		BackgroundColor3 = theme.AccentSoft,
-		ZIndex = 102,
-		Parent = card,
-	})
-	Corner(logoHolder, 22)
-	Stroke(logoHolder, theme.Accent, 2, 0.1)
-
-	local introDigits, introThumb = ResolveAssetId(introCfg.Image)
-	if introDigits then
-		Create("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = introThumb, ZIndex = 103, Parent = logoHolder })
-	else
-		Create("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 34, TextColor3 = theme.Text, Text = cfg.LogoLetter or "K", ZIndex = 103, Parent = logoHolder })
-	end
-
-	Create("TextLabel", { Size = UDim2.new(1, -32, 0, 28), Position = UDim2.new(0, 16, 0, 110), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 20, TextColor3 = theme.Text, Text = cfg.Title or "KZ HUB", ZIndex = 102, Parent = card })
-	Create("TextLabel", { Size = UDim2.new(1, -32, 0, 18), Position = UDim2.new(0, 16, 0, 138), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = theme.Muted, Text = introCfg.Subtitle or (cfg.SubTitle or "Preparing luxury interface..."), ZIndex = 102, Parent = card })
-
-	local barBg = Create("Frame", { Size = UDim2.new(1, -48, 0, 6), Position = UDim2.new(0, 24, 1, -28), BackgroundColor3 = theme.Stroke, BorderSizePixel = 0, ZIndex = 102, Parent = card })
-	Corner(barBg, 3)
-	local barFill = Create("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = theme.Accent, BorderSizePixel = 0, ZIndex = 103, Parent = barBg })
-	Corner(barFill, 3)
-
-	local function finishIntro()
-		if finished then return end
-		finished = true
-		overlay:Destroy()
-		onFinish()
-	end
-
-	AttachPress(skipBtn, 0.92, finishIntro)
-
-	task.spawn(function()
-		local dur = introCfg.Duration or 2.2
-		Tween(barFill, { Size = UDim2.fromScale(1, 1) }, dur, Enum.EasingStyle.Sine)
-		task.wait(dur + 0.1)
-		finishIntro()
-	end)
-end
-
-local function ShowKeySystem(parentGui, theme, cfg, onVerified)
-	local ks = cfg.KeySystem
-	if not ks or ks.Enabled ~= true then
-		onVerified()
-		return
-	end
-
-	local savePath = ks.SaveFile or (string.gsub(cfg.Title or "KZHUB", "%W", "") .. "_key.txt")
-	local function loadSavedKey()
-		if ks.SaveKey and isfile and readfile and pcall(isfile, savePath) then
-			local ok, content = pcall(readfile, savePath)
-			if ok and content and content ~= "" then return content end
-		end
-		return nil
-	end
-	local function saveKey(k)
-		if ks.SaveKey and writefile then pcall(writefile, savePath, tostring(k)) end
-	end
-	local function validate(k)
-		if type(ks.ValidateKey) == "function" then return ks.ValidateKey(k) == true end
-		if type(ks.ValidKeys) == "table" then
-			for _, v in ipairs(ks.ValidKeys) do
-				if tostring(v) == tostring(k) then return true end
-			end
-			return false
-		end
-		if ks.Key ~= nil then return tostring(k) == tostring(ks.Key) end
-		return true
-	end
-
-	local saved = loadSavedKey()
-	if saved and validate(saved) then
-		onVerified()
-		return
-	end
-
-	local frame = Create("Frame", { Name = "KZ_KeySystem", Size = UDim2.fromScale(1, 1), BackgroundColor3 = theme.Bg, BackgroundTransparency = 0.08, ZIndex = 90, Active = true, Parent = parentGui })
-	local box = Create("Frame", { Size = UDim2.fromOffset(450, 315), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = theme.Card, BackgroundTransparency = 0.06, ZIndex = 91, Parent = frame })
-	Corner(box, 20)
-	Stroke(box, theme.Accent, 1.6, 0.2)
-
-	Create("TextLabel", { Size = UDim2.new(1, -32, 0, 28), Position = UDim2.new(0, 16, 0, 18), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 19, TextColor3 = theme.Text, Text = (cfg.Title or "KZ HUB") .. " — Key System", ZIndex = 92, Parent = box })
-	Create("TextLabel", { Size = UDim2.new(1, -32, 0, 20), Position = UDim2.new(0, 16, 0, 46), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = theme.Muted, Text = ks.Desc or "أدخل مفتاح السكربت أو انسخ رابط الحصول على المفتاح.", ZIndex = 92, Parent = box })
-
-	local inputBox = Create("TextBox", { Size = UDim2.new(1, -40, 0, 40), Position = UDim2.new(0, 20, 0, 82), BackgroundColor3 = theme.Sidebar, Font = Enum.Font.GothamMedium, TextSize = 13, PlaceholderText = "Paste your key here...", PlaceholderColor3 = theme.Muted, TextColor3 = theme.Text, Text = saved or "", ClearTextOnFocus = false, ZIndex = 92, Parent = box })
-	Corner(inputBox, 10)
-	Stroke(inputBox, theme.Stroke, 1.1, 0.25)
-
-	local statusLbl = Create("TextLabel", { Size = UDim2.new(1, -40, 0, 20), Position = UDim2.new(0, 20, 0, 126), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = "", ZIndex = 92, Parent = box })
-
-	local verifyBtn = Create("TextButton", { Size = UDim2.new(1, -40, 0, 40), Position = UDim2.new(0, 20, 0, 152), BackgroundColor3 = theme.Accent, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = Color3.new(1, 1, 1), Text = "Verify & Launch", AutoButtonColor = false, ZIndex = 93, Parent = box })
-	Corner(verifyBtn, 10)
-
-	local linksHolder = Create("Frame", { Size = UDim2.new(1, -40, 0, 92), Position = UDim2.new(0, 20, 0, 204), BackgroundTransparency = 1, ZIndex = 92, Parent = box }, {
-		Create("UIGridLayout", { CellSize = UDim2.new(0.5, -5, 0, 38), CellPadding = UDim2.fromOffset(10, 10) }),
-	})
-
-	if cfg.Discord and cfg.Discord ~= "" then
-		local discBtn = Create("TextButton", { BackgroundColor3 = theme.Sidebar, Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = theme.Text, Text = "Copy Discord", AutoButtonColor = false, ZIndex = 93, Parent = linksHolder })
-		Corner(discBtn, 9)
-		Stroke(discBtn, theme.Stroke, 1, 0.3)
-		AttachPress(discBtn, 0.94, function()
-			SafeCopy(cfg.Discord, function() statusLbl.TextColor3 = theme.Live; statusLbl.Text = "تم نسخ رابط الديسكورد." end)
+function WindowMethods:SetBadgeText(text)
+	local clean = tostring(text or "")
+	if clean == "" then clean = "KZ" end
+	self._badgeText = clean
+	if self._badgeLabel and self._badgeFrame then
+		self._badgeLabel.Text = clean
+		local ok, bounds = pcall(function()
+			return TextService:GetTextSize(clean, self._badgeLabel.TextSize, self._badgeLabel.Font, Vector2.new(260, 28))
 		end)
+		local w = (ok and bounds and bounds.X) or (#clean * 8)
+		self._badgeFrame.Size = UDim2.new(0, math.clamp(w + 22, 48, 220), 0, 22)
 	end
-
-	for i, linkItem in ipairs(ks.GetKeyLinks or {}) do
-		local label = type(linkItem) == "table" and (linkItem.Name or ("Get Key #" .. i)) or ("Get Key #" .. i)
-		local url = type(linkItem) == "table" and linkItem.Url or tostring(linkItem)
-		local lBtn = Create("TextButton", { BackgroundColor3 = theme.Sidebar, Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = theme.Accent, Text = label, AutoButtonColor = false, ZIndex = 93, Parent = linksHolder })
-		Corner(lBtn, 9)
-		Stroke(lBtn, theme.Accent, 1, 0.45)
-		AttachPress(lBtn, 0.94, function()
-			SafeCopy(url, function() statusLbl.TextColor3 = theme.Accent; statusLbl.Text = "تم نسخ: " .. label end)
-		end)
-	end
-
-	AttachPress(verifyBtn, 0.94, function()
-		local entered = string.match(inputBox.Text or "", "^%s*(.-)%s*$")
-		if validate(entered) then
-			saveKey(entered)
-			statusLbl.TextColor3 = theme.Live
-			statusLbl.Text = "تم التحقق بنجاح!"
-			task.wait(0.2)
-			frame:Destroy()
-			onVerified()
-		else
-			statusLbl.TextColor3 = Color3.fromRGB(239, 68, 68)
-			statusLbl.Text = "المفتاح غير صحيح، حاول مرة أخرى."
-		end
-	end)
 end
 
-function KZLibrary:CreateWindow(cfg)
+function WindowMethods:SetBadge(text, visible)
+	if text ~= nil then self:SetBadgeText(text) end
+	if visible ~= nil then self:SetBadgeVisible(visible) end
+end
+
+function WindowMethods:Notify(cfg)
 	cfg = cfg or {}
-	local titleText = cfg.Title or "KZ HUB"
-	local subTitleText = cfg.SubTitle or "Luxury Edition"
-	local brandName = cfg.BrandName or titleText
-	local statusText = cfg.StatusText or ("● ONLINE v" .. self.Version)
-	local logoLetter = cfg.LogoLetter or "K"
-	local notifyDefaultTitle = cfg.NotifyTitle or titleText
-	local discordInvite = cfg.Discord or ""
-	local guiName = cfg.GuiName or ("KZ_UI_" .. tostring(math.random(1000, 9999)))
-	local baseTheme = self.Themes[cfg.Theme] or self.Themes.SlateDark
+	local nFrame = Instance.new("Frame")
+	nFrame.Size = UDim2.new(0, 290, 0, 58)
+	nFrame.Position = UDim2.new(1, -306, 1, -74)
+	nFrame.BackgroundColor3 = self._theme.Panel
+	nFrame.Parent = self._gui
+	makeCorner(nFrame, 10)
+	makeStroke(nFrame, self._theme.Stroke, 1, 0.2)
 
-	local theme = {
-		Bg = baseTheme.Bg,
-		BgTint = baseTheme.BgTint,
-		Sidebar = baseTheme.Sidebar,
-		Card = baseTheme.Card,
-		Stroke = baseTheme.Stroke,
-		Accent = baseTheme.Accent,
-		AccentSoft = baseTheme.AccentSoft,
-		Live = baseTheme.Live,
-		Text = baseTheme.Text,
-		Muted = baseTheme.Muted,
-		Glass = cfg.Transparency or baseTheme.Glass or 0.14,
-		Corner = cfg.CornerRadius or baseTheme.Corner or 18,
-		ImageTransparency = cfg.ImageTransparency or 0.5,
-	}
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.new(1, -16, 0, 22)
+	t.Position = UDim2.new(0, 8, 0, 4)
+	t.BackgroundTransparency = 1
+	t.TextXAlignment = Enum.TextXAlignment.Left
+	t.Font = Enum.Font.GothamBold
+	t.TextSize = 13
+	t.TextColor3 = self._theme.Accent
+	t.Text = tostring(cfg.Title or "KZ HUB")
+	t.Parent = nFrame
 
-	local old = ParentGui:FindFirstChild(guiName)
-	if old then old:Destroy() end
+	local b = Instance.new("TextLabel")
+	b.Size = UDim2.new(1, -16, 0, 28)
+	b.Position = UDim2.new(0, 8, 0, 26)
+	b.BackgroundTransparency = 1
+	b.TextXAlignment = Enum.TextXAlignment.Left
+	b.TextWrapped = true
+	b.Font = Enum.Font.Gotham
+	b.TextSize = 12
+	b.TextColor3 = self._theme.Text
+	b.Text = tostring(cfg.Text or "")
+	b.Parent = nFrame
 
-	local Connections = {}
-	local function Track(conn) table.insert(Connections, conn); return conn end
-
-	local ScreenGui = Create("ScreenGui", { Name = guiName, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = ParentGui })
-
-	local NotifyHolder = Create("Frame", { Name = "Notifications", Size = UDim2.new(0, 295, 1, -24), Position = UDim2.new(1, -18, 1, -12), AnchorPoint = Vector2.new(1, 1), BackgroundTransparency = 1, ZIndex = 60, Parent = ScreenGui }, {
-		Create("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
-	})
-
-	local WindowApi = {}
-
-	function WindowApi:Notify(nCfg)
-		nCfg = nCfg or {}
-		local barColor = ({ info = theme.Accent, success = theme.Live, warning = Color3.fromRGB(245, 158, 11), error = Color3.fromRGB(239, 68, 68) })[string.lower(nCfg.Type or "info")] or theme.Accent
-		local card = Create("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ClipsDescendants = true, Parent = NotifyHolder })
-		Corner(card, math.clamp(theme.Corner - 4, 6, 16))
-		Stroke(card, barColor, 1.1, 0.25)
-		Create("TextLabel", { Size = UDim2.new(1, -22, 0, 20), Position = UDim2.new(0, 14, 0, 8), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = nCfg.Title or notifyDefaultTitle, Parent = card })
-		Create("TextLabel", { Size = UDim2.new(1, -22, 0, 0), Position = UDim2.new(0, 14, 0, 28), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 12, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = nCfg.Text or "", Parent = card })
-		local bar = Create("Frame", { Size = UDim2.new(1, 0, 0, 2.5), Position = UDim2.new(0, 0, 1, -2.5), BackgroundColor3 = barColor, BorderSizePixel = 0, Parent = card })
-		Create("UIPadding", { PaddingBottom = UDim.new(0, 10), Parent = card })
-		task.spawn(function()
-			local dur = nCfg.Duration or 3.5
-			Tween(bar, { Size = UDim2.new(0, 0, 0, 2.5) }, dur, Enum.EasingStyle.Linear)
-			task.wait(dur)
-			if card.Parent then card:Destroy() end
-		end)
-	end
-
-	local Bubble = Create("ImageButton", { Name = "FloatingLogo", Size = UDim2.fromOffset(54, 54), Position = UDim2.new(0, 18, 0.5, -27), BackgroundColor3 = theme.Card, BackgroundTransparency = 0.08, Visible = false, AutoButtonColor = false, ZIndex = 40, Parent = ScreenGui })
-	Corner(Bubble, 27)
-	local bubbleStroke = Stroke(Bubble, theme.Accent, 2, 0.1)
-	local bubbleLetter = Create("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 24, TextColor3 = theme.Text, Text = logoLetter, ZIndex = 41, Parent = Bubble })
-
-	local Main = Create("Frame", { Name = "MainWindow", Size = UDim2.fromOffset(800, 485), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = theme.Bg, BackgroundTransparency = theme.Glass, Visible = false, ClipsDescendants = false, ZIndex = 10, Parent = ScreenGui })
-	local mainCorner = Corner(Main, theme.Corner)
-	local mainStroke = Stroke(Main, theme.Accent, 1.5, 0.35)
-
-	local BgImage = Create("ImageLabel", {
-		Name = "WindowBgImage",
-		Size = UDim2.fromScale(1, 1),
-		Position = UDim2.fromScale(0, 0),
-		BackgroundTransparency = 1,
-		Image = "",
-		ImageTransparency = theme.ImageTransparency,
-		ScaleType = Enum.ScaleType.Crop,
-		Visible = false,
-		ZIndex = 11,
-		Parent = Main,
-	})
-	local bgImageCorner = Corner(BgImage, theme.Corner)
-
-	local scale = Create("UIScale", { Scale = GetSmartScale(), Parent = Main })
-	if workspace.CurrentCamera then
-		Track(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-			Tween(scale, { Scale = GetSmartScale() }, 0.25)
-		end))
-	end
-
-	local TopBar = Create("Frame", { Size = UDim2.new(1, 0, 0, 46), BackgroundColor3 = theme.Sidebar, BackgroundTransparency = theme.Glass + 0.05, BorderSizePixel = 0, ZIndex = 20, Parent = Main })
-	local topCorner = Corner(TopBar, theme.Corner)
-	local topAccentLine = Create("Frame", { Size = UDim2.new(1, 0, 0, 2), Position = UDim2.new(0, 0, 1, -2), BackgroundColor3 = theme.Accent, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 21, Parent = TopBar })
-	MakeDraggable(TopBar, Main)
-	MakeDraggable(Bubble)
-
-	local function makeTrafficDot(color, xPos, iconName, onClick)
-		local dot = Create("TextButton", { Size = UDim2.fromOffset(22, 22), Position = UDim2.new(0, xPos, 0.5, -11), BackgroundColor3 = color, Text = "", AutoButtonColor = false, ZIndex = 25, Parent = TopBar })
-		Corner(dot, 11)
-		Stroke(dot, Color3.new(1, 1, 1), 1, 0.72)
-		local asset = KZLibrary:GetIcon(iconName)
-		if asset then
-			Create("ImageLabel", { Size = UDim2.fromOffset(12, 12), Position = UDim2.new(0.5, -6, 0.5, -6), BackgroundTransparency = 1, Image = asset, ImageColor3 = Color3.fromRGB(16, 16, 20), ZIndex = 26, Parent = dot })
-		end
-		AttachPress(dot, 0.82, onClick)
-		return dot
-	end
-
-	local zoomed = false
-	makeTrafficDot(Color3.fromRGB(255, 95, 86), 14, "x", function()
-		for _, c in ipairs(Connections) do pcall(function() c:Disconnect() end) end
-		ScreenGui:Destroy()
+	task.delay(tonumber(cfg.Duration) or 2.5, function()
+		if nFrame and nFrame.Parent then nFrame:Destroy() end
 	end)
-	makeTrafficDot(Color3.fromRGB(255, 189, 46), 44, "minimize", function() Main.Visible = false end)
-	makeTrafficDot(Color3.fromRGB(39, 201, 63), 74, "maximize2", function()
-		zoomed = not zoomed
-		local targetScale = math.clamp(GetSmartScale() + (zoomed and 0.08 or 0), 0.52, 1.12)
-		Tween(Main, { Position = UDim2.fromScale(0.5, 0.5) }, 0.28)
-		Tween(scale, { Scale = targetScale }, 0.24)
-		WindowApi:Notify({ Title = notifyDefaultTitle, Text = zoomed and "تم تكبير الواجهة للمقاس الأنسب." or "تمت إعادة الواجهة لمكانها وحجمها.", Type = "info", Duration = 2 })
-	end)
-
-	AttachPress(Bubble, 0.86, function()
-		Main.Visible = not Main.Visible
-		if Main.Visible then
-			scale.Scale = math.max(GetSmartScale() - 0.08, 0.45)
-			Tween(scale, { Scale = GetSmartScale() }, 0.22)
-		end
-		bubbleLetter.Rotation = bubbleLetter.Rotation + 360
-		Tween(bubbleLetter, { Rotation = 0 }, 0.35)
-	end)
-
-	local topTitleLbl = Create("TextLabel", { Size = UDim2.new(0, 280, 0, 20), Position = UDim2.new(1, -296, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = theme.Text, Text = titleText, ZIndex = 22, Parent = TopBar })
-	local topSubLbl = Create("TextLabel", { Size = UDim2.new(0, 280, 0, 14), Position = UDim2.new(1, -296, 0, 25), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = theme.Muted, Text = subTitleText, ZIndex = 22, Parent = TopBar })
-
-	local Sidebar = Create("Frame", { Size = UDim2.new(0, 214, 1, -46), Position = UDim2.new(0, 0, 0, 46), BackgroundColor3 = theme.Sidebar, BackgroundTransparency = theme.Glass + 0.04, BorderSizePixel = 0, ZIndex = 14, Parent = Main })
-	local sidebarCorner = Corner(Sidebar, math.max(theme.Corner - 2, 0))
-
-	local BrandBtn = Create("TextButton", { Size = UDim2.new(1, -24, 0, 74), Position = UDim2.new(0, 12, 0, 12), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, Text = "", AutoButtonColor = false, ZIndex = 16, Parent = Sidebar })
-	local brandCorner = Corner(BrandBtn, math.clamp(theme.Corner - 4, 0, 22))
-	local brandStroke = Stroke(BrandBtn, theme.Accent, 1.2, 0.35)
-
-	local LogoBox = Create("Frame", { Size = UDim2.fromOffset(48, 48), Position = UDim2.new(0, 12, 0.5, -24), BackgroundColor3 = theme.AccentSoft, ZIndex = 17, Parent = BrandBtn })
-	local logoCorner = Corner(LogoBox, math.clamp(theme.Corner - 3, 0, 22))
-	local logoStroke = Stroke(LogoBox, theme.Accent, 1.6, 0.1)
-	local brandLetterLbl = Create("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 24, TextColor3 = theme.Text, Text = logoLetter, ZIndex = 18, Parent = LogoBox })
-	local brandNameLbl = Create("TextLabel", { Size = UDim2.new(1, -72, 0, 22), Position = UDim2.new(0, 68, 0, 16), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = brandName, ZIndex = 18, Parent = BrandBtn })
-	local brandStatusLbl = Create("TextLabel", { Size = UDim2.new(1, -72, 0, 18), Position = UDim2.new(0, 68, 0, 38), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Live, Text = statusText, ZIndex = 18, Parent = BrandBtn })
-	AttachPress(BrandBtn, 0.96, function() WindowApi:Notify({ Title = notifyDefaultTitle, Text = brandName .. " جاهز.", Type = "success", Duration = 2 }) end)
-
-	local SearchBox = Create("TextBox", { Size = UDim2.new(1, -24, 0, 32), Position = UDim2.new(0, 12, 0, 96), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, Font = Enum.Font.Gotham, TextSize = 12, PlaceholderText = "Search tabs...", PlaceholderColor3 = theme.Muted, TextColor3 = theme.Text, Text = "", ClearTextOnFocus = false, ZIndex = 16, Parent = Sidebar })
-	local searchCorner = Corner(SearchBox, math.clamp(theme.Corner - 8, 0, 16))
-	Stroke(SearchBox, theme.Stroke, 1, 0.35)
-
-	local TabList = Create("ScrollingFrame", { Size = UDim2.new(1, -16, 1, -142), Position = UDim2.new(0, 8, 0, 136), BackgroundTransparency = 1, ScrollBarThickness = 2, ScrollBarImageColor3 = theme.Accent, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 16, Parent = Sidebar }, {
-		Create("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
-	})
-
-	local ContentArea = Create("Frame", { Size = UDim2.new(1, -214, 1, -46), Position = UDim2.new(0, 214, 0, 46), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 13, Parent = Main })
-
-	local Tabs, ActiveTab = {}, nil
-	local DynamicRefs = {
-		WindowCorners = { mainCorner, bgImageCorner, topCorner, sidebarCorner },
-		Corners = {},
-		Strokes = {},
-		GlassFrames = {},
-		AccentTexts = {},
-		AccentFills = {},
-	}
-
-	local function SelectTab(tabObj)
-		if ActiveTab == tabObj then return end
-		for _, t in ipairs(Tabs) do
-			t.Page.Visible = false
-			t.Button.BackgroundTransparency = 1
-			t.Label.TextColor3 = theme.Muted
-			t.LiveBadge.Visible = false
-			local ico = t.Button:FindFirstChild("TabIcon")
-			if ico then ico.ImageColor3 = theme.Muted end
-		end
-		tabObj.Page.Visible = true
-		tabObj.Page.Position = UDim2.new(0, 12, 0, 10)
-		tabObj.Button.BackgroundColor3 = theme.Card
-		tabObj.Button.BackgroundTransparency = theme.Glass
-		tabObj.Label.TextColor3 = theme.Text
-		tabObj.LiveBadge.Visible = true
-		local activeIco = tabObj.Button:FindFirstChild("TabIcon")
-		if activeIco then activeIco.ImageColor3 = theme.Accent end
-		ActiveTab = tabObj
-	end
-
-	Track(SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
-		local q = string.lower(SearchBox.Text)
-		for _, t in ipairs(Tabs) do
-			t.Button.Visible = (q == "" or string.find(string.lower(t.Name), q, 1, true) ~= nil)
-		end
-	end))
-
-	function WindowApi:SetBackgroundImage(rawId)
-		local digits, thumbUrl = ResolveAssetId(rawId)
-		if not digits then return false end
-		BgImage.Image = thumbUrl
-		BgImage.ImageTransparency = theme.ImageTransparency
-		BgImage.Visible = true
-		return true
-	end
-
-	function WindowApi:SetImageTransparency(val)
-		theme.ImageTransparency = math.clamp(tonumber(val) or theme.ImageTransparency, 0, 0.95)
-		BgImage.ImageTransparency = theme.ImageTransparency
-	end
-
-	function WindowApi:ResetBackgroundImage()
-		BgImage.Image = ""
-		BgImage.Visible = false
-	end
-
-	function WindowApi:SetIdentity(info)
-		info = info or {}
-		if info.Title then topTitleLbl.Text = info.Title end
-		if info.SubTitle then topSubLbl.Text = info.SubTitle end
-		if info.BrandName then brandNameLbl.Text = info.BrandName end
-		if info.StatusText then brandStatusLbl.Text = info.StatusText end
-		if info.LogoLetter then brandLetterLbl.Text = info.LogoLetter; bubbleLetter.Text = info.LogoLetter end
-		if info.NotifyTitle then notifyDefaultTitle = info.NotifyTitle end
-	end
-
-	function WindowApi:SetTransparency(val)
-		theme.Glass = math.clamp(tonumber(val) or theme.Glass, 0, 0.75)
-		Main.BackgroundTransparency = theme.Glass
-		TopBar.BackgroundTransparency = math.clamp(theme.Glass + 0.05, 0, 0.85)
-		Sidebar.BackgroundTransparency = math.clamp(theme.Glass + 0.04, 0, 0.85)
-		BrandBtn.BackgroundTransparency = theme.Glass
-		SearchBox.BackgroundTransparency = theme.Glass
-		for _, f in ipairs(DynamicRefs.GlassFrames) do
-			if f and f.Parent then f.BackgroundTransparency = theme.Glass end
-		end
-		if ActiveTab then ActiveTab.Button.BackgroundTransparency = theme.Glass end
-	end
-
-	function WindowApi:SetCornerRadius(rad)
-		local r = math.clamp(tonumber(rad) or theme.Corner, 0, 36)
-		theme.Corner = r
-		for _, c in ipairs(DynamicRefs.WindowCorners) do
-			if c and c.Parent then Tween(c, { CornerRadius = UDim.new(0, r) }, 0.14) end
-		end
-		brandCorner.CornerRadius = UDim.new(0, math.clamp(r - 4, 0, 22))
-		logoCorner.CornerRadius = UDim.new(0, math.clamp(r - 3, 0, 22))
-		searchCorner.CornerRadius = UDim.new(0, math.clamp(r - 8, 0, 16))
-		local innerR = math.clamp(r - 5, 0, 20)
-		for _, c in ipairs(DynamicRefs.Corners) do
-			if c and c.Parent then Tween(c, { CornerRadius = UDim.new(0, innerR) }, 0.14) end
-		end
-	end
-
-	function WindowApi:SetAccentColor(color)
-		if typeof(color) ~= "Color3" then return end
-		theme.Accent = color
-		mainStroke.Color = color
-		topAccentLine.BackgroundColor3 = color
-		brandStroke.Color = color
-		logoStroke.Color = color
-		bubbleStroke.Color = color
-		TabList.ScrollBarImageColor3 = color
-		for _, s in ipairs(DynamicRefs.Strokes) do if s and s.Parent then s.Color = color end end
-		for _, lbl in ipairs(DynamicRefs.AccentTexts) do if lbl and lbl.Parent then lbl.TextColor3 = color end end
-		for _, f in ipairs(DynamicRefs.AccentFills) do if f and f.Parent then f.BackgroundColor3 = color end end
-		if ActiveTab then
-			local ico = ActiveTab.Button:FindFirstChild("TabIcon")
-			if ico then ico.ImageColor3 = color end
-		end
-	end
-
-	function WindowApi:AddGroupLabel(text)
-		Create("TextLabel", { Size = UDim2.new(1, -12, 0, 22), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = string.upper(text), ZIndex = 17, Parent = TabList })
-	end
-
-	function WindowApi:AddTab(name, icon)
-		local btn = Create("TextButton", { Size = UDim2.new(1, -8, 0, 36), BackgroundColor3 = theme.Card, BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 18, Parent = TabList })
-		table.insert(DynamicRefs.Corners, Corner(btn, math.clamp(theme.Corner - 7, 0, 16)))
-
-		local iconAsset = KZLibrary:GetIcon(icon)
-		if iconAsset then
-			Create("ImageLabel", { Name = "TabIcon", Size = UDim2.fromOffset(16, 16), Position = UDim2.new(0, 10, 0.5, -8), BackgroundTransparency = 1, Image = iconAsset, ImageColor3 = theme.Muted, ZIndex = 19, Parent = btn })
-		end
-
-		local lbl = Create("TextLabel", { Size = UDim2.new(1, iconAsset and -92 or -82, 1, 0), Position = UDim2.new(0, iconAsset and 32 or 12, 0, 0), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = name, ZIndex = 19, Parent = btn })
-		local live = Create("TextLabel", { Size = UDim2.fromOffset(44, 18), Position = UDim2.new(1, -50, 0.5, -9), BackgroundColor3 = Color3.fromRGB(20, 62, 36), Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = theme.Live, Text = "● LIVE", Visible = false, ZIndex = 19, Parent = btn })
-		Corner(live, 6)
-
-		local page = Create("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -20), Position = UDim2.new(0, 12, 0, 10), BackgroundTransparency = 1, ScrollBarThickness = 3, ScrollBarImageColor3 = theme.Accent, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Visible = false, ZIndex = 15, Parent = ContentArea }, {
-			Create("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
-			Create("UIPadding", { PaddingBottom = UDim.new(0, 18) }),
-		})
-
-		local tabObj = { Name = name, Button = btn, Label = lbl, LiveBadge = live, Page = page }
-		table.insert(Tabs, tabObj)
-		AttachPress(btn, 0.97, function() SelectTab(tabObj) end)
-		if #Tabs == 1 then SelectTab(tabObj) end
-
-		local TabApi = {}
-
-		function TabApi:AddSection(title)
-			Create("TextLabel", { Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = string.upper(title), ZIndex = 16, Parent = page })
-		end
-
-		function TabApi:AddImagePicker(oCfg)
-			oCfg = oCfg or {}
-			local card = Create("Frame", { Size = UDim2.new(1, 0, 0, 102), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ZIndex = 16, Parent = page })
-			table.insert(DynamicRefs.GlassFrames, card)
-			table.insert(DynamicRefs.Corners, Corner(card, math.clamp(theme.Corner - 6, 0, 18)))
-			Stroke(card, theme.Stroke, 1, 0.35)
-
-			Create("TextLabel", { Size = UDim2.new(1, -28, 0, 20), Position = UDim2.new(0, 14, 0, 8), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = oCfg.Name or "Window Background Image", ZIndex = 17, Parent = card })
-
-			local idBox = Create("TextBox", {
-				Size = UDim2.new(1, -28, 0, 32),
-				Position = UDim2.new(0, 14, 0, 30),
-				BackgroundColor3 = theme.Sidebar,
-				Font = Enum.Font.GothamMedium,
-				TextSize = 12,
-				PlaceholderText = "اكتب الآيدي فقط (بدون rbxassetid://) - يدعم Image & Decal",
-				PlaceholderColor3 = theme.Muted,
-				TextColor3 = theme.Text,
-				Text = "",
-				ClearTextOnFocus = false,
-				ZIndex = 17,
-				Parent = card,
-			})
-			Corner(idBox, 8)
-			Stroke(idBox, theme.Stroke, 1, 0.35)
-
-			local applyBtn = Create("TextButton", {
-				Size = UDim2.new(0.5, -19, 0, 28),
-				Position = UDim2.new(0, 14, 0, 66),
-				BackgroundColor3 = theme.Accent,
-				Font = Enum.Font.GothamBold,
-				TextSize = 12,
-				TextColor3 = Color3.new(1, 1, 1),
-				Text = "تم (Apply)",
-				AutoButtonColor = false,
-				ZIndex = 18,
-				Parent = card,
-			})
-			table.insert(DynamicRefs.AccentFills, applyBtn)
-			Corner(applyBtn, 8)
-
-			local resetBtn = Create("TextButton", {
-				Size = UDim2.new(0.5, -19, 0, 28),
-				Position = UDim2.new(0.5, 5, 0, 66),
-				BackgroundColor3 = theme.Sidebar,
-				Font = Enum.Font.GothamBold,
-				TextSize = 12,
-				TextColor3 = theme.Text,
-				Text = "إعادة تعيين (Reset)",
-				AutoButtonColor = false,
-				ZIndex = 18,
-				Parent = card,
-			})
-			Corner(resetBtn, 8)
-			Stroke(resetBtn, theme.Stroke, 1, 0.35)
-
-			AttachPress(applyBtn, 0.94, function()
-				local ok = WindowApi:SetBackgroundImage(idBox.Text)
-				if ok then
-					WindowApi:Notify({ Title = notifyDefaultTitle, Text = "تم تطبيق الصورة على KZ HUB بنجاح.", Type = "success", Duration = 2.5 })
-				else
-					WindowApi:Notify({ Title = notifyDefaultTitle, Text = "يرجى إدخال آيدي رقمي صحيح.", Type = "warning", Duration = 2.5 })
-				end
-			end)
-
-			AttachPress(resetBtn, 0.94, function()
-				idBox.Text = ""
-				WindowApi:ResetBackgroundImage()
-				WindowApi:Notify({ Title = notifyDefaultTitle, Text = "تمت إزالة الصورة وإعادة التعيين.", Type = "info", Duration = 2.2 })
-			end)
-		end
-
-		function TabApi:AddButton(oCfg)
-			local row = Create("Frame", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ZIndex = 16, Parent = page })
-			table.insert(DynamicRefs.GlassFrames, row)
-			table.insert(DynamicRefs.Corners, Corner(row, math.clamp(theme.Corner - 6, 0, 18)))
-			Stroke(row, theme.Stroke, 1, 0.35)
-			Create("TextLabel", { Size = UDim2.new(1, -130, 0, 20), Position = UDim2.new(0, 14, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = oCfg.Name or "Button", ZIndex = 17, Parent = row })
-			Create("TextLabel", { Size = UDim2.new(1, -130, 0, 16), Position = UDim2.new(0, 14, 0, 26), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = oCfg.Desc or "", ZIndex = 17, Parent = row })
-			local action = Create("TextButton", { Size = UDim2.fromOffset(102, 30), Position = UDim2.new(1, -114, 0.5, -15), BackgroundColor3 = theme.Accent, Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Color3.new(1, 1, 1), Text = oCfg.ActionText or "Run", AutoButtonColor = false, ZIndex = 18, Parent = row })
-			table.insert(DynamicRefs.AccentFills, action)
-			Corner(action, 8)
-			AttachPress(action, 0.92, oCfg.Callback)
-		end
-
-		function TabApi:AddToggle(oCfg)
-			local state = oCfg.Default or false
-			local row = Create("Frame", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ZIndex = 16, Parent = page })
-			table.insert(DynamicRefs.GlassFrames, row)
-			table.insert(DynamicRefs.Corners, Corner(row, math.clamp(theme.Corner - 6, 0, 18)))
-			Stroke(row, theme.Stroke, 1, 0.35)
-			Create("TextLabel", { Size = UDim2.new(1, -90, 0, 20), Position = UDim2.new(0, 14, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = oCfg.Name or "Toggle", ZIndex = 17, Parent = row })
-			Create("TextLabel", { Size = UDim2.new(1, -90, 0, 16), Position = UDim2.new(0, 14, 0, 26), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = oCfg.Desc or "", ZIndex = 17, Parent = row })
-			local pill = Create("TextButton", { Size = UDim2.fromOffset(48, 26), Position = UDim2.new(1, -62, 0.5, -13), BackgroundColor3 = state and theme.Accent or theme.Stroke, Text = "", AutoButtonColor = false, ZIndex = 18, Parent = row })
-			Corner(pill, 13)
-			local knob = Create("Frame", { Size = UDim2.fromOffset(20, 20), Position = state and UDim2.new(1, -23, 0.5, -10) or UDim2.new(0, 3, 0.5, -10), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 19, Parent = pill })
-			Corner(knob, 10)
-
-			local function setState(val, fire)
-				state = not not val
-				Tween(pill, { BackgroundColor3 = state and theme.Accent or theme.Stroke }, 0.18)
-				Tween(knob, { Position = state and UDim2.new(1, -23, 0.5, -10) or UDim2.new(0, 3, 0.5, -10) }, 0.18)
-				if fire ~= false and oCfg.Callback then task.spawn(oCfg.Callback, state) end
-			end
-			AttachPress(pill, 0.9, function() setState(not state, true) end)
-			return { Set = function(_, v) setState(v, true) end, Get = function() return state end }
-		end
-
-		function TabApi:AddDropdown(oCfg)
-			local options = oCfg.Options or {}
-			local selected = oCfg.Default or options[1] or "Select"
-			local open = false
-			local holder = Create("Frame", { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ClipsDescendants = true, ZIndex = 16, Parent = page })
-			table.insert(DynamicRefs.GlassFrames, holder)
-			table.insert(DynamicRefs.Corners, Corner(holder, math.clamp(theme.Corner - 6, 0, 18)))
-			Stroke(holder, theme.Stroke, 1, 0.35)
-			local headerBtn = Create("TextButton", { Size = UDim2.new(1, 0, 0, 52), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 17, Parent = holder })
-			Create("TextLabel", { Size = UDim2.new(0.5, -16, 0, 20), Position = UDim2.new(0, 14, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = oCfg.Name or "Dropdown", ZIndex = 18, Parent = headerBtn })
-			Create("TextLabel", { Size = UDim2.new(0.5, -16, 0, 16), Position = UDim2.new(0, 14, 0, 26), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = oCfg.Desc or "", ZIndex = 18, Parent = headerBtn })
-			local valueLbl = Create("TextLabel", { Size = UDim2.fromOffset(145, 28), Position = UDim2.new(1, -182, 0.5, -14), BackgroundColor3 = theme.Sidebar, Font = Enum.Font.GothamMedium, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = theme.Accent, Text = tostring(selected), ZIndex = 18, Parent = headerBtn })
-			table.insert(DynamicRefs.AccentTexts, valueLbl)
-			Corner(valueLbl, 7)
-			Stroke(valueLbl, theme.Stroke, 1, 0.3)
-			local arrow = Create("ImageLabel", { Size = UDim2.fromOffset(16, 16), Position = UDim2.new(1, -28, 0.5, -8), BackgroundTransparency = 1, Image = KZLibrary:GetIcon("chevrondown"), ImageColor3 = theme.Muted, ZIndex = 18, Parent = headerBtn })
-			local listFrame = Create("Frame", { Size = UDim2.new(1, -24, 0, 0), Position = UDim2.new(0, 12, 0, 56), BackgroundTransparency = 1, ZIndex = 18, Parent = holder }, {
-				Create("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
-			})
-
-			local function rebuild(newOptions)
-				options = newOptions or {}
-				for _, ch in ipairs(listFrame:GetChildren()) do if ch:IsA("TextButton") then ch:Destroy() end end
-				for _, opt in ipairs(options) do
-					local optBtn = Create("TextButton", { Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = theme.Sidebar, Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = (opt == selected) and theme.Accent or theme.Text, Text = tostring(opt), AutoButtonColor = false, ZIndex = 19, Parent = listFrame })
-					Corner(optBtn, 7)
-					Stroke(optBtn, theme.Stroke, 1, 0.45)
-					AttachPress(optBtn, 0.96, function()
-						selected = opt; valueLbl.Text = tostring(selected); open = false
-						Tween(arrow, { Rotation = 0 }, 0.18); Tween(holder, { Size = UDim2.new(1, 0, 0, 52) }, 0.22)
-						if oCfg.Callback then task.spawn(oCfg.Callback, selected) end
-					end)
-				end
-			end
-			rebuild(options)
-			AttachPress(headerBtn, 0.985, function()
-				open = not open
-				Tween(arrow, { Rotation = open and 180 or 0 }, 0.18)
-				Tween(holder, { Size = UDim2.new(1, 0, 0, open and math.min(64 + (#options * 35), 260) or 52) }, 0.22)
-			end)
-			return { Set = function(_, val) selected = val; valueLbl.Text = tostring(val); if oCfg.Callback then task.spawn(oCfg.Callback, selected) end end, Refresh = function(_, newOptions) rebuild(newOptions) end, Get = function() return selected end }
-		end
-
-		function TabApi:AddKeybind(oCfg)
-			local key = oCfg.Default or Enum.KeyCode.RightShift
-			local listening = false
-			local row = Create("Frame", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ZIndex = 16, Parent = page })
-			table.insert(DynamicRefs.GlassFrames, row)
-			table.insert(DynamicRefs.Corners, Corner(row, math.clamp(theme.Corner - 6, 0, 18)))
-			Stroke(row, theme.Stroke, 1, 0.35)
-			Create("TextLabel", { Size = UDim2.new(1, -145, 0, 20), Position = UDim2.new(0, 14, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = oCfg.Name or "Keybind", ZIndex = 17, Parent = row })
-			Create("TextLabel", { Size = UDim2.new(1, -145, 0, 16), Position = UDim2.new(0, 14, 0, 26), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = oCfg.Desc or "اضغط لتغيير المفتاح", ZIndex = 17, Parent = row })
-			local keyBtn = Create("TextButton", { Size = UDim2.fromOffset(112, 30), Position = UDim2.new(1, -124, 0.5, -15), BackgroundColor3 = theme.Sidebar, Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = theme.Accent, Text = KeyCodeToName(key), AutoButtonColor = false, ZIndex = 18, Parent = row })
-			table.insert(DynamicRefs.AccentTexts, keyBtn)
-			table.insert(DynamicRefs.Strokes, Stroke(keyBtn, theme.Accent, 1, 0.35))
-			Corner(keyBtn, 8)
-			AttachPress(keyBtn, 0.92, function() listening = true; keyBtn.Text = "..." end)
-			Track(UserInputService.InputBegan:Connect(function(input, processed)
-				if listening and input.UserInputType == Enum.UserInputType.Keyboard then
-					listening = false
-					key = (input.KeyCode == Enum.KeyCode.Backspace) and nil or input.KeyCode
-					keyBtn.Text = KeyCodeToName(key)
-					if oCfg.OnChanged then task.spawn(oCfg.OnChanged, key) end
-				elseif not processed and key and input.KeyCode == key then
-					if oCfg.Callback then task.spawn(oCfg.Callback, key) end
-				end
-			end))
-			return { Set = function(_, newKey) key = newKey; keyBtn.Text = KeyCodeToName(key) end, Get = function() return key end }
-		end
-
-		function TabApi:AddKeySelector(oCfg)
-			local keys = oCfg.Keys or { Enum.KeyCode.RightShift, Enum.KeyCode.LeftAlt, Enum.KeyCode.F, Enum.KeyCode.E, Enum.KeyCode.Q, Enum.KeyCode.Insert }
-			local names = {}
-			for _, k in ipairs(keys) do table.insert(names, KeyCodeToName(k)) end
-			return TabApi:AddDropdown({
-				Name = oCfg.Name or "Key Selector",
-				Desc = oCfg.Desc or "اختر المفتاح المناسب",
-				Options = names,
-				Default = oCfg.Default and KeyCodeToName(oCfg.Default) or names[1],
-				Callback = function(chosenName) if oCfg.Callback then task.spawn(oCfg.Callback, Enum.KeyCode[chosenName] or chosenName) end end,
-			})
-		end
-
-		function TabApi:AddSlider(oCfg)
-			local minV, maxV = oCfg.Min or 0, oCfg.Max or 100
-			local decimals = oCfg.Decimals or 0
-			local val = math.clamp(oCfg.Default or minV, minV, maxV)
-			local row = Create("Frame", { Size = UDim2.new(1, 0, 0, 58), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ZIndex = 16, Parent = page })
-			table.insert(DynamicRefs.GlassFrames, row)
-			table.insert(DynamicRefs.Corners, Corner(row, math.clamp(theme.Corner - 6, 0, 18)))
-			Stroke(row, theme.Stroke, 1, 0.35)
-			Create("TextLabel", { Size = UDim2.new(1, -90, 0, 20), Position = UDim2.new(0, 14, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = oCfg.Name or "Slider", ZIndex = 17, Parent = row })
-			local valLbl = Create("TextLabel", { Size = UDim2.fromOffset(70, 20), Position = UDim2.new(1, -84, 0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = theme.Accent, Text = tostring(val), ZIndex = 17, Parent = row })
-			table.insert(DynamicRefs.AccentTexts, valLbl)
-			local track = Create("TextButton", { Size = UDim2.new(1, -28, 0, 8), Position = UDim2.new(0, 14, 0, 38), BackgroundColor3 = theme.Stroke, Text = "", AutoButtonColor = false, ZIndex = 18, Parent = row })
-			Corner(track, 4)
-			local fill = Create("Frame", { Size = UDim2.fromScale((val - minV) / math.max(maxV - minV, 1), 1), BackgroundColor3 = theme.Accent, BorderSizePixel = 0, ZIndex = 19, Parent = track })
-			table.insert(DynamicRefs.AccentFills, fill)
-			Corner(fill, 4)
-
-			local sliding = false
-			local function formatNum(n)
-				if decimals <= 0 then return math.floor(n + 0.5) end
-				local m = 10 ^ decimals
-				return math.floor(n * m + 0.5) / m
-			end
-			local function updateFromX(x)
-				local pct = math.clamp((x - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
-				val = formatNum(minV + (maxV - minV) * pct)
-				fill.Size = UDim2.fromScale(pct, 1)
-				valLbl.Text = tostring(val)
-				if oCfg.Callback then oCfg.Callback(val) end
-			end
-			Track(track.InputBegan:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then sliding = true; updateFromX(input.Position.X) end
-			end))
-			Track(UserInputService.InputEnded:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then sliding = false end
-			end))
-			Track(UserInputService.InputChanged:Connect(function(input)
-				if sliding and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then updateFromX(input.Position.X) end
-			end))
-			return { Set = function(_, v) val = math.clamp(v, minV, maxV); fill.Size = UDim2.fromScale((val - minV) / math.max(maxV - minV, 1), 1); valLbl.Text = tostring(val) end }
-		end
-
-		function TabApi:AddColorWheel(oCfg)
-			oCfg = oCfg or {}
-			local hue, sat, val = 0.62, 0.12, 0.67
-			local card = Create("Frame", { Size = UDim2.new(1, 0, 0, 188), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ZIndex = 16, Parent = page })
-			table.insert(DynamicRefs.GlassFrames, card)
-			table.insert(DynamicRefs.Corners, Corner(card, math.clamp(theme.Corner - 6, 0, 18)))
-			Stroke(card, theme.Stroke, 1, 0.35)
-
-			Create("TextLabel", { Size = UDim2.new(1, -120, 0, 22), Position = UDim2.new(0, 14, 0, 10), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = oCfg.Name or "Color Wheel", ZIndex = 17, Parent = card })
-			local preview = Create("Frame", { Size = UDim2.fromOffset(38, 22), Position = UDim2.new(1, -52, 0, 10), BackgroundColor3 = theme.Accent, ZIndex = 17, Parent = card })
-			Corner(preview, 6)
-			Stroke(preview, Color3.new(1, 1, 1), 1, 0.6)
-
-			local svBox = Create("TextButton", { Size = UDim2.new(1, -66, 0, 124), Position = UDim2.new(0, 14, 0, 44), BackgroundColor3 = Color3.fromHSV(hue, 1, 1), Text = "", AutoButtonColor = false, ZIndex = 17, Parent = card })
-			Corner(svBox, 8)
-			Create("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(1, 1, 1)), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) }), Parent = svBox })
-
-			local valLayer = Create("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 18, Parent = svBox })
-			Corner(valLayer, 8)
-			Create("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) }), Parent = valLayer })
-
-			local cursor = Create("Frame", { Size = UDim2.fromOffset(14, 14), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(sat, 1 - val), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 20, Parent = svBox })
-			Corner(cursor, 7)
-			Stroke(cursor, Color3.new(0, 0, 0), 2, 0)
-
-			local hueBar = Create("TextButton", { Size = UDim2.fromOffset(22, 124), Position = UDim2.new(1, -38, 0, 44), BackgroundColor3 = Color3.new(1, 1, 1), Text = "", AutoButtonColor = false, ZIndex = 17, Parent = card })
-			Corner(hueBar, 8)
-			Create("UIGradient", {
-				Rotation = 90,
-				Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 0, 0)),
-					ColorSequenceKeypoint.new(0.17, Color3.fromRGB(255, 255, 0)),
-					ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0, 255, 0)),
-					ColorSequenceKeypoint.new(0.5, Color3.fromRGB(0, 255, 255)),
-					ColorSequenceKeypoint.new(0.67, Color3.fromRGB(0, 0, 255)),
-					ColorSequenceKeypoint.new(0.83, Color3.fromRGB(255, 0, 255)),
-					ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 0, 0)),
-				}),
-				Parent = hueBar,
-			})
-
-			local dragSV, dragHue = false, false
-			local function applyColor()
-				local col = Color3.fromHSV(hue, sat, val)
-				svBox.BackgroundColor3 = Color3.fromHSV(hue, 1, 1)
-				preview.BackgroundColor3 = col
-				cursor.Position = UDim2.fromScale(sat, 1 - val)
-				if oCfg.Callback then oCfg.Callback(col) end
-			end
-
-			Track(svBox.InputBegan:Connect(function(i)
-				if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-					dragSV = true
-					sat = math.clamp((i.Position.X - svBox.AbsolutePosition.X) / math.max(svBox.AbsoluteSize.X, 1), 0, 1)
-					val = 1 - math.clamp((i.Position.Y - svBox.AbsolutePosition.Y) / math.max(svBox.AbsoluteSize.Y, 1), 0, 1)
-					applyColor()
-				end
-			end))
-			Track(hueBar.InputBegan:Connect(function(i)
-				if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-					dragHue = true
-					hue = math.clamp((i.Position.Y - hueBar.AbsolutePosition.Y) / math.max(hueBar.AbsoluteSize.Y, 1), 0, 1)
-					applyColor()
-				end
-			end))
-			Track(UserInputService.InputEnded:Connect(function(i)
-				if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragSV = false; dragHue = false end
-			end))
-			Track(UserInputService.InputChanged:Connect(function(i)
-				if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then
-					if dragSV then
-						sat = math.clamp((i.Position.X - svBox.AbsolutePosition.X) / math.max(svBox.AbsoluteSize.X, 1), 0, 1)
-						val = 1 - math.clamp((i.Position.Y - svBox.AbsolutePosition.Y) / math.max(svBox.AbsoluteSize.Y, 1), 0, 1)
-						applyColor()
-					elseif dragHue then
-						hue = math.clamp((i.Position.Y - hueBar.AbsolutePosition.Y) / math.max(hueBar.AbsoluteSize.Y, 1), 0, 1)
-						applyColor()
-					end
-				end
-			end))
-		end
-
-		function TabApi:AddDashboard()
-			local topCard = Create("Frame", { Size = UDim2.new(1, 0, 0, 96), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ZIndex = 16, Parent = page })
-			table.insert(DynamicRefs.GlassFrames, topCard)
-			Corner(topCard, 12)
-			Stroke(topCard, theme.Stroke, 1, 0.35)
-			local avatar = Create("ImageLabel", { Size = UDim2.fromOffset(64, 64), Position = UDim2.new(0, 16, 0.5, -32), BackgroundColor3 = theme.Sidebar, Image = Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150), ZIndex = 17, Parent = topCard })
-			Corner(avatar, 32)
-			table.insert(DynamicRefs.Strokes, Stroke(avatar, theme.Accent, 2, 0.1))
-			Create("TextLabel", { Size = UDim2.new(1, -240, 0, 24), Position = UDim2.new(0, 94, 0, 18), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = LocalPlayer.DisplayName .. " (@" .. LocalPlayer.Name .. ")", ZIndex = 17, Parent = topCard })
-			local gameName = "Roblox Experience"
-			pcall(function() gameName = MarketplaceService:GetProductInfo(game.PlaceId).Name end)
-			Create("TextLabel", { Size = UDim2.new(1, -240, 0, 20), Position = UDim2.new(0, 94, 0, 46), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Muted, Text = gameName .. "  •  ID: " .. tostring(game.PlaceId), ZIndex = 17, Parent = topCard })
-			local clockLbl = Create("TextLabel", { Size = UDim2.fromOffset(130, 32), Position = UDim2.new(1, -146, 0, 16), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = theme.Text, Text = "00:00:00", ZIndex = 17, Parent = topCard })
-
-			local grid = Create("Frame", { Size = UDim2.new(1, 0, 0, 196), BackgroundTransparency = 1, ZIndex = 16, Parent = page })
-			local perfCard = Create("Frame", { Size = UDim2.new(0.56, -6, 1, 0), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ZIndex = 16, Parent = grid })
-			table.insert(DynamicRefs.GlassFrames, perfCard)
-			Corner(perfCard, 12)
-			Stroke(perfCard, theme.Stroke, 1, 0.35)
-			local fpsLbl = Create("TextLabel", { Size = UDim2.new(0.5, -16, 0, 38), Position = UDim2.new(0, 12, 0, 42), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = "60.0 FPS", ZIndex = 17, Parent = perfCard })
-			local pingLbl = Create("TextLabel", { Size = UDim2.new(0.5, -16, 0, 38), Position = UDim2.new(0.5, 4, 0, 42), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = theme.Text, Text = "0 ms", ZIndex = 17, Parent = perfCard })
-			local barsHolder = Create("Frame", { Size = UDim2.new(1, -24, 0, 44), Position = UDim2.new(0, 12, 1, -58), BackgroundTransparency = 1, ZIndex = 17, Parent = perfCard }, {
-				Create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 4) }),
-			})
-			local bars = {}
-			for _ = 1, 24 do
-				local b = Create("Frame", { Size = UDim2.fromOffset(7, 18), BackgroundColor3 = theme.Accent, BorderSizePixel = 0, ZIndex = 18, Parent = barsHolder })
-				table.insert(DynamicRefs.AccentFills, b)
-				Corner(b, 3)
-				table.insert(bars, b)
-			end
-
-			local ctrlCard = Create("Frame", { Size = UDim2.new(0.44, -6, 1, 0), Position = UDim2.new(0.56, 12, 0, 0), BackgroundColor3 = theme.Card, BackgroundTransparency = theme.Glass, ZIndex = 16, Parent = grid })
-			table.insert(DynamicRefs.GlassFrames, ctrlCard)
-			Corner(ctrlCard, 12)
-			Stroke(ctrlCard, theme.Stroke, 1, 0.35)
-
-			local function makeQuickBtn(text, yPos, cb)
-				local b = Create("TextButton", { Size = UDim2.new(1, -24, 0, 42), Position = UDim2.new(0, 12, 0, yPos), BackgroundColor3 = theme.Sidebar, BackgroundTransparency = theme.Glass, Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = theme.Text, Text = text, AutoButtonColor = false, ZIndex = 18, Parent = ctrlCard })
-				Corner(b, 9)
-				Stroke(b, theme.Stroke, 1, 0.35)
-				AttachPress(b, 0.96, cb)
-			end
-			makeQuickBtn("↻  Reconnect Instance", 44, function() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer) end)
-			makeQuickBtn("⇄  Server Hop", 94, function()
-				pcall(function()
-					local url = ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=25"):format(game.PlaceId)
-					local data = HttpService:JSONDecode(game:HttpGet(url))
-					for _, s in ipairs(data.data or {}) do
-						if s.playing < s.maxPlayers and s.id ~= game.JobId then
-							TeleportService:TeleportToPlaceInstance(game.PlaceId, s.id, LocalPlayer)
-							break
-						end
-					end
-				end)
-			end)
-			makeQuickBtn("Copy Discord Invite", 144, function()
-				SafeCopy(discordInvite, function() WindowApi:Notify({ Title = notifyDefaultTitle, Text = "تم نسخ رابط الديسكورد.", Type = "success" }) end)
-			end)
-
-			local frames, last = 0, tick()
-			Track(RunService.RenderStepped:Connect(function()
-				frames += 1
-				clockLbl.Text = os.date("%H:%M:%S")
-				if tick() - last >= 1 then
-					local fps = frames
-					frames, last = 0, tick()
-					fpsLbl.Text = tostring(fps) .. ".0 FPS"
-					pingLbl.Text = tostring(math.floor(LocalPlayer:GetNetworkPing() * 1000)) .. " ms"
-					for _, b in ipairs(bars) do b.Size = UDim2.fromOffset(7, math.clamp(math.floor((fps / 60) * 42) + math.random(-8, 8), 8, 44)) end
-				end
-			end))
-		end
-
-		return TabApi
-	end
-
-	function WindowApi:AddConfigTab(name, icon)
-		local cfgTab = WindowApi:AddTab(name or "Config", icon or "sliders")
-		cfgTab:AddSection("Appearance & Luxury")
-		cfgTab:AddSlider({ Name = "Window Transparency", Min = 0, Max = 0.7, Decimals = 2, Default = theme.Glass, Callback = function(v) WindowApi:SetTransparency(v) end })
-		cfgTab:AddSlider({ Name = "UICorner Radius", Min = 0, Max = 36, Decimals = 0, Default = theme.Corner, Callback = function(v) WindowApi:SetCornerRadius(v) end })
-		cfgTab:AddImagePicker({ Name = "Background Image (ID Only)" })
-		cfgTab:AddSlider({ Name = "Image Transparency", Min = 0, Max = 0.95, Decimals = 2, Default = theme.ImageTransparency, Callback = function(v) WindowApi:SetImageTransparency(v) end })
-		cfgTab:AddColorWheel({ Name = "Accent Color Wheel", Callback = function(col) WindowApi:SetAccentColor(col) end })
-		return cfgTab
-	end
-
-	PlayIntro(ScreenGui, theme, cfg, function()
-		ShowKeySystem(ScreenGui, theme, cfg, function()
-			Main.Visible = true
-			Bubble.Visible = true
-			scale.Scale = math.max(GetSmartScale() - 0.08, 0.45)
-			Tween(scale, { Scale = GetSmartScale() }, 0.25)
-		end)
-	end)
-
-	return WindowApi
 end
 
-return KZLibrary
+function WindowMethods:AddTab(name)
+	local tabBtn = Instance.new("TextButton")
+	tabBtn.Size = UDim2.new(1, -12, 0, 34)
+	tabBtn.BackgroundColor3 = self._theme.Panel
+	tabBtn.Text = tostring(name)
+	tabBtn.Font = Enum.Font.GothamMedium
+	tabBtn.TextSize = 13
+	tabBtn.TextColor3 = self._theme.Text
+	tabBtn.Parent = self._sidebar
+	makeCorner(tabBtn, 8)
+
+	local page = Instance.new("ScrollingFrame")
+	page.Size = UDim2.fromScale(1, 1)
+	page.BackgroundTransparency = 1
+	page.ScrollBarThickness = 4
+	page.Visible = (#self._tabs == 0)
+	page.Parent = self._content
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 8)
+	layout.Parent = page
+
+	tabBtn.MouseButton1Click:Connect(function()
+		for _, t in ipairs(self._tabs) do
+			t.Page.Visible = false
+		end
+		page.Visible = true
+	end)
+
+	local tabObj = {
+		Page = page,
+		AddSection = function(_, title)
+			local lbl = Instance.new("TextLabel")
+			lbl.Size = UDim2.new(1, -8, 0, 22)
+			lbl.BackgroundTransparency = 1
+			lbl.TextXAlignment = Enum.TextXAlignment.Left
+			lbl.Font = Enum.Font.GothamBold
+			lbl.TextSize = 13
+			lbl.TextColor3 = self._theme.SubText
+			lbl.Text = tostring(title)
+			lbl.Parent = page
+		end,
+		AddDashboard = function() end,
+		AddToggle = function(_, cfg)
+			local btn = Instance.new("TextButton")
+			btn.Size = UDim2.new(1, -8, 0, 42)
+			btn.BackgroundColor3 = self._theme.Panel
+			btn.Font = Enum.Font.GothamMedium
+			btn.TextSize = 13
+			btn.TextColor3 = self._theme.Text
+			btn.Parent = page
+			makeCorner(btn, 8)
+			local state = (cfg.Default == true)
+			local function render() btn.Text = ("%s : %s"):format(tostring(cfg.Name), state and "ON" or "OFF") end
+			render()
+			btn.MouseButton1Click:Connect(function()
+				state = not state
+				render()
+				if cfg.Callback then cfg.Callback(state) end
+			end)
+		end,
+		AddSlider = function(_, cfg)
+			local val = tonumber(cfg.Default) or tonumber(cfg.Min) or 0
+			local btn = Instance.new("TextButton")
+			btn.Size = UDim2.new(1, -8, 0, 38)
+			btn.BackgroundColor3 = self._theme.Panel
+			btn.Font = Enum.Font.Gotham
+			btn.TextSize = 12
+			btn.TextColor3 = self._theme.Text
+			btn.Text = ("%s: %s"):format(tostring(cfg.Name), tostring(val))
+			btn.Parent = page
+			makeCorner(btn, 8)
+			btn.MouseButton1Click:Connect(function()
+				local step = (tonumber(cfg.Decimals) or 0) > 0 and 0.1 or 5
+				val += step
+				if val > (tonumber(cfg.Max) or 100) then val = tonumber(cfg.Min) or 0 end
+				btn.Text = ("%s: %s"):format(tostring(cfg.Name), tostring(val))
+				if cfg.Callback then cfg.Callback(val) end
+			end)
+		end,
+		AddButton = function(_, cfg)
+			local btn = Instance.new("TextButton")
+			btn.Size = UDim2.new(1, -8, 0, 38)
+			btn.BackgroundColor3 = self._theme.Accent
+			btn.Font = Enum.Font.GothamBold
+			btn.TextSize = 13
+			btn.TextColor3 = Color3.fromRGB(15, 23, 42)
+			btn.Text = tostring(cfg.Name)
+			btn.Parent = page
+			makeCorner(btn, 8)
+			btn.MouseButton1Click:Connect(function() if cfg.Callback then cfg.Callback() end end)
+		end,
+		AddInput = function(_, cfg)
+			local box = Instance.new("TextBox")
+			box.Size = UDim2.new(1, -8, 0, 38)
+			box.BackgroundColor3 = self._theme.Panel
+			box.Font = Enum.Font.Gotham
+			box.TextSize = 13
+			box.TextColor3 = self._theme.Text
+			box.PlaceholderText = tostring(cfg.Name or "اكتب هنا")
+			box.Text = tostring(cfg.Default or "")
+			box.ClearTextOnFocus = false
+			box.Parent = page
+			makeCorner(box, 8)
+			box.FocusLost:Connect(function()
+				if cfg.Callback then cfg.Callback(box.Text) end
+			end)
+		end,
+	}
+
+	table.insert(self._tabs, tabObj)
+	return tabObj
+end
+
+function WindowMethods:AddConfigTab(name)
+	return self:AddTab(name or "Config")
+end
+
+function KZ:CreateWindow(opts)
+	opts = opts or {}
+	local theme = Themes[opts.Theme] or Themes.SlateDark
+	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "KZ_HUB_GUI"
+	gui.ResetOnSpawn = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = playerGui
+
+	local main = Instance.new("Frame")
+	main.Name = "MainWindow"
+	main.Size = UDim2.new(0, 540, 0, 360)
+	main.Position = UDim2.new(0.5, -270, 0.5, -180)
+	main.BackgroundColor3 = theme.Bg
+	main.Parent = gui
+	makeCorner(main, 12)
+	makeStroke(main, theme.Stroke, 1, 0.25)
+
+	local header = Instance.new("Frame")
+	header.Name = "TopBar"
+	header.Size = UDim2.new(1, 0, 0, 46)
+	header.BackgroundColor3 = theme.Header
+	header.Parent = main
+	makeCorner(header, 12)
+	makeDraggable(header, main)
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(0, 140, 1, 0)
+	title.Position = UDim2.new(0, 14, 0, 0)
+	title.BackgroundTransparency = 1
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Font = Enum.Font.GothamBold
+	title.TextSize = 15
+	title.TextColor3 = theme.Text
+	title.Text = tostring(opts.Title or "KZ HUB")
+	title.Parent = header
+
+	-- الشارة الخضراء المدمجة في المكتبة (HeaderBadge)[span_1](start_span)[span_1](end_span)
+	local badgeCfg = opts.HeaderBadge or {}
+	local badgeEnabled = (badgeCfg.Enabled == true)
+	local badgeText = tostring(badgeCfg.Text or "LIVE")
+
+	local badgeFrame = Instance.new("Frame")
+	badgeFrame.Name = "HeaderBadge"
+	badgeFrame.AnchorPoint = Vector2.new(0, 0.5)
+	badgeFrame.Position = UDim2.new(0, 112, 0.5, 0)
+	badgeFrame.Size = UDim2.new(0, 66, 0, 22)
+	badgeFrame.BackgroundColor3 = theme.BadgeBg
+	badgeFrame.Visible = badgeEnabled
+	badgeFrame.Parent = header
+	makeCorner(badgeFrame, 999)
+	makeStroke(badgeFrame, theme.BadgeStroke, 1, 0.45)
+
+	local badgeLabel = Instance.new("TextLabel")
+	badgeLabel.Size = UDim2.fromScale(1, 1)
+	badgeLabel.BackgroundTransparency = 1
+	badgeLabel.Font = Enum.Font.GothamBold
+	badgeLabel.TextSize = 12
+	badgeLabel.TextColor3 = theme.BadgeText
+	badgeLabel.Text = badgeText
+	badgeLabel.Parent = badgeFrame
+
+	local sidebar = Instance.new("Frame")
+	sidebar.Size = UDim2.new(0, 140, 1, -54)
+	sidebar.Position = UDim2.new(0, 6, 0, 50)
+	sidebar.BackgroundTransparency = 1
+	sidebar.Parent = main
+	local sideLayout = Instance.new("UIListLayout")
+	sideLayout.Padding = UDim.new(0, 6)
+	sideLayout.Parent = sidebar
+
+	local content = Instance.new("Frame")
+	content.Size = UDim2.new(1, -160, 1, -54)
+	content.Position = UDim2.new(0, 154, 0, 50)
+	content.BackgroundTransparency = 1
+	content.Parent = main
+
+	local win = setmetatable({
+		_gui = gui,
+		_theme = theme,
+		_sidebar = sidebar,
+		_content = content,
+		_tabs = {},
+		_badgeFrame = badgeFrame,
+		_badgeLabel = badgeLabel,
+		_badgeEnabled = badgeEnabled,
+		_badgeText = badgeText,
+	}, WindowMethods)
+
+	win:SetBadgeText(badgeText)
+	return win
+end
+
+return KZ
